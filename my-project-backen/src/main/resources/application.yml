@@ -5,8 +5,8 @@ spring:
     password: REDACTED
   rabbitmq:
     addresses: localhost
-    username: guest
-    password: guest
+    username: admin
+    password: admin123
     virtual-host: /
   security:
     filter:
@@ -30,3 +30,10 @@ spring:
     endpoint: 'http://localhost:9000'
     username: 'minio'
     password: 'password'
+  data:
+    redis:
+      port: 6385
+      host: localhost
+  weather:
+    key: REDACTED
+
