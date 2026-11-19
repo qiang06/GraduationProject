@@ -127,6 +127,12 @@ const router = createRouter({
             ]
         },
         {
+            path: '/read/:id',
+            name: 'library-reader',
+            component: () => import('@/views/campus/LibraryReader.vue'),
+            meta: {title: '在线阅读'}
+        },
+        {
             path: '/admin',
             name: 'admin',
             component: () => import('@/views/AdminView.vue'),
@@ -166,6 +172,8 @@ router.beforeEach((to, from, next) => {
     } else if (to.path.startsWith('/admin') && !isRoleAdmin()) {
         next('/index')
     } else if (to.fullPath.startsWith('/index') && isUnauthorized) {
+        next('/')
+    } else if (to.path.startsWith('/read') && isUnauthorized) {
         next('/')
     } else {
         next()

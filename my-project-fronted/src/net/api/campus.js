@@ -24,6 +24,13 @@ export const apiCampusLibrary = (params, success, failure) =>
 export const apiCampusLibraryDetail = (id, success, failure) =>
     get(`/api/campus/library/${id}`, success, failure)
 
+// 最近一次阅读（列表页「继续阅读」），没有记录时 data 为 null
+export const apiCampusLibraryContinue = (success, failure) =>
+    get('/api/campus/library/continue-reading', success, failure)
+
+export const apiCampusLibraryProgress = (data, success, failure) =>
+    post('/api/campus/library/progress', data, success, failure)
+
 // 管理端
 export const apiAdminCampusNotices = (params, success, failure) =>
     get(`/api/admin/campus/notices?${query(params)}`, success, failure)
