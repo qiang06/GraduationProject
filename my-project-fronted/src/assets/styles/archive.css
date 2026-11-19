@@ -1,0 +1,656 @@
+/* ============================================================================
+ * archive.css —— 在线图书馆 / 校园服务的「档案册」风格基座
+ *
+ * 设计来源：docs/library-redesign/01-设计规范.md（令牌 §11、网格 §10）
+ * 视觉要点：米白纸底、等宽编号、发丝分隔线、大字标题 + 小字说明，零投影。
+ * 命名约定：.arc-* 是全局基座类（本文件），页面私有样式写在组件的 scoped 里，
+ *          一律用 .lib-* 前缀，避免和 Element Plus / 论坛现有样式撞名。
+ * ========================================================================= */
+
+:root {
+    /* ---- 布局（浅色/深色共用） ---- */
+    --arc-container-max: 760px;     /* 内容栏最大宽度，宽屏居中 */
+    --arc-container-pad: 24px;      /* 窄屏最小左右留白 */
+
+    /* ---- 色：浅色 ---- */
+    --arc-bg: #F4F3EF;
+    --arc-surface: #FDFCFA;
+    --arc-milk: #FEFDF8;
+    --arc-paper: #FAF8F4;
+    --arc-ink: #181818;
+    --arc-ink-2: #646B62;
+    --arc-ink-3: #8A8F88;
+    --arc-hair: #D8DBD5;
+    --arc-hair-strong: #B9BDB6;
+
+    /* ---- 色：阅读态（独立一组，不回用上面的 bg/ink） ---- */
+    --arc-read-bg: #F6F5EF;
+    --arc-read-ink: #30352F;
+    --arc-read-ink-2: #777A74;
+
+    /* ---- 字体 ---- */
+    --arc-font-code: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --arc-font-display: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --arc-font-reading: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+
+    /* ---- 字号阶梯 ---- */
+    --arc-fs-code: 9px;
+    --arc-fs-micro: 10px;
+    --arc-fs-cap: 11px;
+    --arc-fs-note: 12px;
+    --arc-fs-body: 13px;
+    --arc-fs-base: 14px;
+    --arc-fs-lead: 15px;
+    --arc-fs-section: 18px;
+    --arc-fs-title: 23px;
+    --arc-fs-hero: 24px;
+
+    /* ---- 间距 ---- */
+    --arc-gap-2: 7px;
+    --arc-gap-3: 9px;
+    --arc-gap-4: 12px;
+    --arc-gap-5: 16px;
+    --arc-gap-6: 24px;
+
+    /* ---- 圆角 ---- */
+    --arc-r-panel: 4px;
+    --arc-r-cover: 3px;
+    --arc-r-pill: 100px;
+
+    /* ---- 动效 ---- */
+    --arc-t-contact: 120ms;
+    --arc-t-exit: 320ms;
+    --arc-t-enter: 420ms;
+    --arc-ease: cubic-bezier(.215, .61, .355, 1);
+    --arc-ease-settle: cubic-bezier(.2, 1.08, .34, 1);
+
+    /* ---- 网格 ---- */
+    --arc-grid: 48px;
+    --arc-grid-inset: 24px;
+}
+
+html.dark {
+    --arc-bg: #191919;
+    --arc-surface: #242424;
+    --arc-milk: #F6F6F6;
+    --arc-paper: #2D2D2D;
+    --arc-ink: #F2F2F2;
+    --arc-ink-2: #B7B7B7;
+    --arc-ink-3: #8A8F88;
+    --arc-hair: #3C3C3C;
+    --arc-hair-strong: #7A7A7A;
+
+    --arc-read-bg: #191919;
+    --arc-read-ink: #CBCBCB;
+    --arc-read-ink-2: #9A9A9A;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. 页面骨架
+ * .arc-page 自己就是内容栏：一条 max-width + 居中，页面内部不要再套第二层 max-width。
+ * .arc-shell 是最外层满宽容器，负责铺纸底色 + 网格（IndexView 的内容区默认是 #f7f8fa，
+ * 和米白纸底冲突，所以每个 archive 页面都要自带 .arc-shell）。
+ * ------------------------------------------------------------------------ */
+.arc-shell {
+    position: relative;
+    box-sizing: border-box;
+    min-height: 100%;
+    background: var(--arc-bg);
+    overflow: hidden;
+}
+
+/* IndexView 的 .el-scrollbar__view 高度是 auto，.arc-shell 的 min-height:100% 会算成 0，
+ * 结果纸底只铺到内容末尾，下面露出一条 #f7f8fa。用 flex 让它撑满右侧滚动区。 */
+.el-scrollbar__view:has(> .arc-shell) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+}
+
+.el-scrollbar__view:has(> .arc-shell) > .arc-shell {
+    flex: 1 0 auto;
+}
+
+.arc-page {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--arc-container-max);
+    margin-inline: auto;
+    padding: 30px var(--arc-container-pad) 26px;
+    font-family: var(--arc-font-display);
+    color: var(--arc-ink);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 48px 纸底网格。只做纹理，不抢内容，所以透明度压到 4.5%。 */
+.arc-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+        linear-gradient(to right, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%,
+        linear-gradient(to bottom, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid);
+}
+
+html.dark .arc-backdrop {
+    background:
+        linear-gradient(to right, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%,
+        linear-gradient(to bottom, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid);
+}
+
+.arc-page > :not(.arc-backdrop) {
+    position: relative;
+    z-index: 1;
+}
+
+/* 套准十字（可选装饰，放在 .arc-page 外的两侧留白里） */
+.arc-reg {
+    position: absolute;
+    top: 60px;
+    width: 7px;
+    height: 7px;
+    opacity: .15;
+    pointer-events: none;
+}
+
+.arc-reg::before,
+.arc-reg::after {
+    content: '';
+    position: absolute;
+    background: var(--arc-ink);
+}
+
+.arc-reg::before { left: 3px; top: 0; width: .5px; height: 7px; }
+.arc-reg::after { top: 3px; left: 0; height: .5px; width: 7px; }
+.arc-reg--l { left: 21px; }
+.arc-reg--r { right: 21px; }
+
+/* ---------------------------------------------------------------------------
+ * 2. 排版基元：等宽编号 / 标题 / 次要文字
+ * ------------------------------------------------------------------------ */
+.arc-code {
+    display: inline-block;
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-code);
+    line-height: 1.35;
+    font-weight: 500;
+    letter-spacing: 1.05px;
+    text-transform: uppercase;
+    color: var(--arc-ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.arc-code--inverse {
+    padding: 3px 6px;
+    background: var(--arc-ink);
+    color: var(--arc-milk);
+}
+
+.arc-h1 {
+    margin: 0;
+    font-size: var(--arc-fs-title);
+    line-height: 1.18;
+    font-weight: 800;
+    letter-spacing: -.7px;
+    color: var(--arc-ink);
+}
+
+.arc-muted {
+    font-size: var(--arc-fs-note);
+    line-height: 1.6;
+    color: var(--arc-ink-3);
+}
+
+/* 加载骨架：一块极淡的墨色底 + 一道横向扫光，不画边框和圆角 */
+.arc-skel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(24, 24, 24, .055);
+}
+
+.arc-skel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent);
+    transform: translateX(-100%);
+    animation: arc-sweep 1.15s linear infinite;
+}
+
+@keyframes arc-sweep {
+    to { transform: translateX(100%); }
+}
+
+html.dark .arc-skel { background: rgba(242, 242, 242, .08); }
+
+.arc-empty {
+    padding: 34px 0 30px;
+    text-align: center;
+    font-size: var(--arc-fs-body);
+    color: var(--arc-ink-3);
+}
+
+.arc-end {
+    margin-top: 8px;
+    text-align: center;
+    font-size: var(--arc-fs-note);
+    color: var(--arc-ink-3);
+}
+
+/* 1px 发丝线 */
+.arc-rule {
+    height: 1px;
+    background: var(--arc-hair);
+}
+
+/* 1px 进度轨 + 2px 墨条（详情页/阅读器共用） */
+.arc-track {
+    position: relative;
+    flex: 1;
+    height: 1px;
+    background: var(--arc-hair);
+}
+
+.arc-track > i {
+    position: absolute;
+    left: 0;
+    top: -.5px;
+    height: 2px;
+    background: var(--arc-ink);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. 页头：黑色方块标记 + 大字标题 + 等宽副标题
+ * ------------------------------------------------------------------------ */
+.arc-pagehead {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.arc-pagehead__mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--arc-r-cover);
+    background: var(--arc-ink);
+    color: var(--arc-milk);
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-cap);
+    font-weight: 700;
+}
+
+.arc-pagehead__body { min-width: 0; }
+.arc-pagehead__code { margin-top: 3px; }
+
+/* ---------------------------------------------------------------------------
+ * 4. 分区头：01 / CATALOG ——— · ＋ 标题 ＋ 说明
+ * ------------------------------------------------------------------------ */
+.arc-section { margin-top: 18px; }
+
+.arc-section__head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.arc-section__rule {
+    flex: 1;
+    height: 1px;
+    margin-right: 5px;
+    background: var(--arc-hair);
+}
+
+.arc-section__dot {
+    flex: none;
+    width: 3px;
+    height: 3px;
+    background: var(--arc-ink);
+}
+
+.arc-section__title {
+    margin: 7px 0 0;
+    font-size: var(--arc-fs-section);
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -.3px;
+    color: var(--arc-ink);
+}
+
+.arc-section__sub {
+    margin-top: 5px;
+    font-size: var(--arc-fs-note);
+    line-height: 1.5;
+    color: var(--arc-ink-2);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. 分类 chip：等宽文字 + 选中时 1.5px 下划线（不是 el-tag 圆角胶囊）
+ * ------------------------------------------------------------------------ */
+.arc-chips {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.arc-chip {
+    position: relative;
+    padding-bottom: 4px;
+    font-size: var(--arc-fs-body);
+    color: var(--arc-ink-3);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-chip:hover { color: var(--arc-ink-2); }
+
+.arc-chip.on {
+    color: var(--arc-ink);
+    font-weight: 600;
+}
+
+.arc-chip.on::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: var(--arc-ink);
+}
+
+.arc-chips__count {
+    margin-left: auto;
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-code);
+    letter-spacing: 1.05px;
+    color: var(--arc-ink-3);
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. 书目行：编号列 | 标题+元信息 | 行尾箭头
+ * ≥1100px 时编号列放宽到 120px（01 §10），兜底 74px。
+ * ------------------------------------------------------------------------ */
+/* 首行也需要一条上限：档案册的表格是「框住」的，缺了它第一行会飘在分区说明下面 */
+.arc-rows {
+    margin-top: 4px;
+    border-top: 1px solid var(--arc-hair);
+}
+
+.arc-row {
+    display: grid;
+    grid-template-columns: 74px 1fr 16px;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--arc-hair);
+    cursor: pointer;
+    transition: background var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-row:hover { background: rgba(24, 24, 24, .022); }
+html.dark .arc-row:hover { background: rgba(242, 242, 242, .04); }
+
+.arc-row:focus-visible {
+    outline: 1px solid var(--arc-ink);
+    outline-offset: 2px;
+}
+
+.arc-row__code {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.arc-row__title {
+    overflow: hidden;
+    font-size: var(--arc-fs-lead);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--arc-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.arc-row:hover .arc-row__title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.arc-row__meta {
+    margin-top: 4px;
+    overflow: hidden;
+    font-size: var(--arc-fs-note);
+    line-height: 1.5;
+    color: var(--arc-ink-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 元信息分隔符：用 <i>·</i>，所以不能让它继承斜体 */
+.arc-row__meta i {
+    margin: 0 6px;
+    font-style: normal;
+    color: var(--arc-ink-3);
+}
+
+.arc-row__arrow {
+    font-size: var(--arc-fs-base);
+    line-height: 1;
+    color: var(--arc-ink-3);
+    text-align: right;
+    transition: transform var(--arc-t-contact) var(--arc-ease), color var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-row:hover .arc-row__arrow {
+    transform: translateX(2px);
+    color: var(--arc-ink);
+}
+
+/* 无文件、无外链：整行降透明度，但仍然可点（进去看简介） */
+.arc-row--muted { opacity: .45; }
+.arc-row--muted:hover { opacity: .8; }
+
+@media (min-width: 1100px) {
+    .arc-row { grid-template-columns: 120px 1fr 16px; }
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. 页码：‹ 01 / 02 ›，没有页码方块
+ * ------------------------------------------------------------------------ */
+.arc-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 16px;
+}
+
+.arc-pager__arrow {
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    font-family: var(--arc-font-display);
+    font-size: 15px;
+    line-height: 1;
+    color: var(--arc-ink-2);
+    cursor: pointer;
+    transition: color var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-pager__arrow:hover { color: var(--arc-ink); }
+.arc-pager__arrow[disabled] { opacity: .25; cursor: default; }
+
+.arc-pager__now {
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-cap);
+    letter-spacing: 1.05px;
+    color: var(--arc-ink);
+}
+
+.arc-pager__all {
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-cap);
+    letter-spacing: 1.05px;
+    color: var(--arc-ink-3);
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. 按钮：实心墨块 / 发丝描边 / 纯文字，圆角一律 2px
+ * ------------------------------------------------------------------------ */
+.arc-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background: transparent;
+    font-family: var(--arc-font-display);
+    font-size: var(--arc-fs-body);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--arc-ink);
+    cursor: pointer;
+    transition: background var(--arc-t-contact) var(--arc-ease),
+                border-color var(--arc-t-contact) var(--arc-ease),
+                color var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-btn--solid {
+    background: var(--arc-ink);
+    color: var(--arc-milk);
+}
+
+.arc-btn--solid:hover { background: #000; }
+.arc-btn--solid:active { transform: translateY(1px); }
+html.dark .arc-btn--solid:hover { background: #FFF; color: #191919; }
+
+.arc-btn--outline {
+    border-color: var(--arc-hair-strong);
+    color: var(--arc-ink);
+}
+
+.arc-btn--outline:hover { border-color: var(--arc-ink); }
+
+.arc-btn--text {
+    padding: 4px 0;
+    font-size: var(--arc-fs-note);
+    color: var(--arc-ink-2);
+}
+
+.arc-btn--text:hover { color: var(--arc-ink); }
+
+.arc-btn[disabled] {
+    opacity: .35;
+    cursor: not-allowed;
+}
+
+/* 图标按钮：44/46px 方形，只用于阅读器工具栏 */
+.arc-iconbtn {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: var(--arc-r-pill);
+    background: transparent;
+    color: var(--arc-ink);
+    cursor: pointer;
+    transition: background var(--arc-t-contact) var(--arc-ease);
+}
+
+.arc-iconbtn:hover { background: rgba(24, 24, 24, .06); }
+
+.arc-iconbtn:disabled {
+    color: var(--arc-ink-3);
+    opacity: .4;
+    cursor: not-allowed;
+    background: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. 返回条 / 元信息表（详情页用）
+ * ------------------------------------------------------------------------ */
+.arc-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--arc-fs-note);
+    color: var(--arc-ink-2);
+    cursor: pointer;
+}
+
+.arc-back:hover { color: var(--arc-ink); }
+
+.arc-meta {
+    margin: 10px 0 0;
+}
+
+.arc-meta > div {
+    display: grid;
+    grid-template-columns: 54px 1fr;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--arc-hair);
+}
+
+/* 规格表的表头列统一走等宽小字（格式 / 大小 / 入库 / 来源），
+   写成默认正文字体会和右侧值抢注意力 */
+.arc-meta dt {
+    margin: 0;
+    padding-top: 3px;
+    font-family: var(--arc-font-code);
+    font-size: var(--arc-fs-code);
+    letter-spacing: .9px;
+    color: var(--arc-ink-3);
+    white-space: nowrap;
+}
+
+.arc-meta dd {
+    margin: 0;
+    font-size: var(--arc-fs-body);
+    line-height: 1.5;
+    color: var(--arc-ink);
+}
+
+/* ---------------------------------------------------------------------------
+ * 10. 窄屏兜底：不横向滚动、不重叠，编号列收窄
+ * ------------------------------------------------------------------------ */
+@media (max-width: 767px) {
+    .arc-page {
+        padding: 22px var(--arc-gap-5) 20px;
+    }
+
+    .arc-chips {
+        flex-wrap: wrap;
+        gap: 10px 14px;
+    }
+
+    .arc-chips__count { margin-left: 0; }
+}
+
+@media (max-width: 389px) {
+    .arc-row { grid-template-columns: 66px 1fr 14px; }
+
+    .arc-section__title { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arc-row,
+    .arc-row__arrow,
+    .arc-chip,
+    .arc-btn {
+        transition: none;
+    }
+}

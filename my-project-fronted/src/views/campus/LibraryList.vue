@@ -1,19 +1,33 @@
 <script setup>
-import {onMounted, ref} from 'vue'
+import {computed, onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
-import axios from 'axios'
 import {ElMessage} from 'element-plus'
-import {apiCampusLibrary} from '@/net/api'
+import {apiCampusLibrary, apiCampusLibraryContinue} from '@/net/api'
+import ArchivePageHead from '@/components/archive/ArchivePageHead.vue'
+import ArchiveSectionHead from '@/components/archive/ArchiveSectionHead.vue'
+import ArchiveIcon from '@/components/archive/ArchiveIcon.vue'
+import ArchiveButton from '@/components/archive/ArchiveButton.vue'
+import ArchiveBookRow from '@/components/archive/ArchiveBookRow.vue'
+import ArchivePager from '@/components/archive/ArchivePager.vue'
 
 const router = useRouter()
 const categories = ['全部', '专业', '文学', '考试', '其他']
 const activeCategory = ref('全部')
 const keyword = ref('')
 const resources = ref([])
+const recent = ref(null)
 const loading = ref(false)
 const page = ref(1)
 const total = ref(0)
 const pageSize = 12
+
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const sectionTitle = computed(() => (activeCategory.value === '全部' ? '全部资源' : activeCategory.value + '类资源'))
+const sectionSub = computed(() => `共 ${total.value} 种 · 按最近更新排序`)
+
+// 只有「继续阅读」那一本需要展示进度，其余书目后端不返回 progress（见 LibraryServiceImpl.list）
+const progressId = computed(() => recent.value?.id ?? null)
+const progressOf = (id) => (id === progressId.value ? recent.value.progress : null)
 
 function load(target = 1) {
     loading.value = true
@@ -32,6 +46,7 @@ function load(target = 1) {
 }
 
 function selectCategory(category) {
+    if (activeCategory.value === category) return
     activeCategory.value = category
     load(1)
 }
@@ -40,211 +55,135 @@ function search() {
     load(1)
 }
 
-function coverUrl(path) {
-    if (!path) return ''
-    if (/^https?:\/\//i.test(path)) return path
-    const base = axios.defaults.baseURL || ''
-    return path.startsWith('/images/') ? base + path : base + '/images' + path
+function loadRecent() {
+    apiCampusLibraryContinue(data => {
+        recent.value = data || null
+    }, () => {})
 }
 
-onMounted(() => load(1))
+function openDetail(item) {
+    router.push('/index/library/' + item.id)
+}
+
+onMounted(() => {
+    load(1)
+    loadRecent()
+})
 </script>
 
 <template>
-    <div class="library-page">
-        <div class="library-head">
-            <div>
-                <div class="library-title">在线图书馆</div>
-                <div class="library-hint">管理员维护的书目与学习资源，点开可查看简介和阅读链接</div>
-            </div>
-            <el-input v-model="keyword" placeholder="搜索书名或作者..." clearable style="width: 260px"
-                      @keyup.enter="search" @clear="search">
-                <template #append>
-                    <el-button @click="search">搜索</el-button>
-                </template>
-            </el-input>
-        </div>
+    <div class="arc-shell lib-shell">
+        <div class="arc-backdrop"></div>
 
-        <div class="category-row">
-            <div v-for="category in categories" :key="category" class="category-chip"
-                 :class="{active: activeCategory === category}" @click="selectCategory(category)">
-                {{ category }}
-            </div>
-        </div>
+        <div class="arc-page lib-page">
+            <archive-page-head title="在线图书馆" code="LIBRARY / READING ARCHIVE" mark="阅"/>
 
-        <div v-loading="loading" class="resource-grid">
-            <div v-if="!loading && resources.length === 0" class="empty">暂时没有资源</div>
-            <div v-for="resource in resources" :key="resource.id" class="resource-card"
-                 @click="router.push('/index/library/' + resource.id)">
-                <div class="cover">
-                    <img v-if="resource.cover" :src="coverUrl(resource.cover)" alt=""/>
-                    <div v-else class="cover-fallback">{{ resource.title?.charAt(0) }}</div>
+            <!-- 分类：等宽文字 chip，选中一条 1.5px 下划线 -->
+            <div class="arc-chips">
+                <span v-for="category in categories" :key="category" class="arc-chip"
+                      :class="{on: activeCategory === category}"
+                      role="button" tabindex="0"
+                      @click="selectCategory(category)"
+                      @keydown.enter.prevent="selectCategory(category)">
+                    {{ category }}
+                </span>
+                <span class="arc-chips__count">{{ loading ? '···' : `${total} 种` }}</span>
+            </div>
+
+            <!-- 搜索：1px 底线输入框，不是 el-input 圆角框 -->
+            <div class="lib-search">
+                <archive-icon name="search" :size="15"/>
+                <input v-model="keyword" type="text" placeholder="书名 / 作者" @keyup.enter="search">
+                <archive-button variant="text" @click="search">检索</archive-button>
+            </div>
+
+            <archive-section-head code="01 / CATALOG" :title="sectionTitle" :subtitle="sectionSub"/>
+
+            <div v-if="loading" class="lib-loading">
+                <span v-for="n in 4" :key="n" class="lib-loading__row"></span>
+            </div>
+            <div v-else class="arc-rows">
+                <archive-book-row
+                    v-for="item in resources"
+                    :key="item.id"
+                    :item="item"
+                    :progress="progressOf(item.id)"
+                    @open="openDetail"
+                />
+                <div v-if="!resources.length" class="arc-empty">
+                    没有找到符合条件的资源，换个关键词或分类试试
                 </div>
-                <div class="resource-body">
-                    <div class="resource-title">{{ resource.title }}</div>
-                    <div class="resource-author">{{ resource.author || '佚名' }}</div>
-                    <el-tag size="small" effect="plain">{{ resource.category }}</el-tag>
-                </div>
             </div>
-        </div>
 
-        <div v-if="total > pageSize" class="pager">
-            <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total"
-                           layout="prev, pager, next" background @current-change="load"/>
+            <archive-pager v-if="totalPages > 1" :page="page" :total-pages="totalPages" @change="load"/>
+            <div v-if="!loading && resources.length && page >= totalPages" class="arc-end">已经到底了</div>
         </div>
     </div>
 </template>
 
 <style scoped>
-.library-page {
-    max-width: 1100px;
-    margin: 20px auto;
-    padding: 0 16px;
+.lib-page {
+    padding-top: 30px;
+    padding-bottom: 40px;
 }
 
-.library-head {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 14px;
-}
-
-.library-title {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--el-text-color-primary);
-}
-
-.library-hint {
-    margin-top: 4px;
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-}
-
-.category-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-}
-
-.category-chip {
-    padding: 2px 10px;
-    border: 1px solid transparent;
-    border-radius: 3px;
-    background: #f5f5f5;
-    font-size: 14px;
-    color: var(--el-text-color-regular);
-    cursor: pointer;
-    transition: background-color .2s;
-}
-
-.category-chip:hover {
-    background: #dadada;
-}
-
-.category-chip.active {
-    border-color: #ead4c4;
-    font-weight: 600;
-}
-
-:global(.dark) .category-chip {
-    background: #282828;
-}
-
-:global(.dark) .category-chip:hover {
-    background: #5e5e5e;
-}
-
-:global(.dark) .category-chip.active {
-    border-color: #64594b;
-}
-
-.resource-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 14px;
-    min-height: 160px;
-}
-
-.resource-card {
-    overflow: hidden;
-    border-radius: 8px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    cursor: pointer;
-    transition: transform .15s, box-shadow .15s;
-}
-
-.resource-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, .08);
-}
-
-.cover {
-    height: 170px;
-    background: var(--el-fill-color-lighter);
-}
-
-.cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-}
-
-.cover-fallback {
-    width: 100%;
-    height: 100%;
+/* 搜索行：图标 + 无边框输入 + 纯文字按钮，整体只有一条底线 */
+.lib-search {
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-size: 44px;
-    font-weight: 700;
-    color: #fff;
-    background: linear-gradient(135deg, #409eff, #9b59b6);
+    gap: 8px;
+    margin-top: 12px;
+    padding-bottom: 7px;
+    border-bottom: 1px solid var(--arc-hair);
+    color: var(--arc-ink-3);
 }
 
-.resource-body {
-    padding: 10px 12px 12px;
+.lib-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: var(--arc-font-display);
+    font-size: var(--arc-fs-base);
+    color: var(--arc-ink);
+    outline: none;
 }
 
-.resource-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.lib-search input::placeholder {
+    color: var(--arc-ink-3);
 }
 
-.resource-author {
-    margin: 4px 0 8px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.empty {
-    grid-column: 1 / -1;
-    padding: 50px 0;
-    text-align: center;
-    color: grey;
-}
-
-.pager {
+/* 骨架：四条发丝线，避免 loading 时页面高度塌掉再撑开 */
+.lib-loading {
     display: flex;
-    justify-content: center;
-    margin-top: 18px;
+    flex-direction: column;
+    gap: 20px;
+    padding: 18px 0 10px;
 }
 
-@media (max-width: 700px) {
-    .library-head {
-        flex-direction: column;
-        align-items: stretch;
+.lib-loading__row {
+    height: 30px;
+    border-bottom: 1px solid var(--arc-hair);
+    background: linear-gradient(90deg, transparent, rgba(24, 24, 24, .045), transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    animation: lib-shimmer 1.1s var(--arc-ease) infinite;
+}
+
+@keyframes lib-shimmer {
+    from { background-position: -60% 0; }
+    to { background-position: 160% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lib-loading__row { animation: none; }
+}
+
+@media (max-width: 767px) {
+    .lib-page {
+        padding-top: 22px;
+        padding-bottom: 28px;
     }
 }
 </style>
