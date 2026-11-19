@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>在线图书馆 · Archive 风格样张（静态预览）</title>
+    <style>
+        /* ==========================================================
+           这份文件是「设计规范」的静态样张，不连后端、不依赖构建。
+           直接 google-chrome 03-样式预览.html 即可对照风格。
+           正式实现时把下面的 :root 令牌搬进 src/assets/styles/archive.css。
+           ========================================================== */
+        :root {
+            /* 布局：内容栏最大宽度（宽屏居中），与 01 设计规范 §10 一致 */
+            --arc-container-max: 760px;
+            --arc-bg: #F4F3EF;
+            --arc-surface: #FDFCFA;
+            --arc-milk: #FEFDF8;
+            /* 阅读态：纸与墨独立成组，不与 UI 的 bg/ink 混用 */
+            --arc-read-bg: #F6F5EF;
+            --arc-read-ink: #30352F;
+            --arc-read-ink-2: #777A74;
+            --arc-paper: #FAF8F4;
+            --arc-ink: #181818;
+            --arc-ink-2: #646B62;
+            --arc-ink-3: #8A8F88;
+            --arc-hair: #D8DBD5;
+            --arc-hair-strong: #B9BDB6;
+
+            --arc-font-code: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+            --arc-font-display: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+            --arc-font-reading: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+
+            --arc-r-panel: 4px;
+            --arc-r-cover: 3px;
+
+            --arc-ease: cubic-bezier(.215, .61, .355, 1);
+            --arc-ease-settle: cubic-bezier(.2, 1.08, .34, 1);
+            --arc-t-contact: 120ms;
+            --arc-t-enter: 420ms;
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body {
+            margin: 0;
+            background: #E8E6E1;
+            font-family: var(--arc-font-display);
+            color: var(--arc-ink);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ---------- 样张外壳（不属于设计本身） ---------- */
+        .page-note {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 40px 24px 8px;
+        }
+
+        .page-note h1 {
+            margin: 0 0 6px;
+            font-size: 23px;
+            font-weight: 800;
+            letter-spacing: -.7px;
+        }
+
+        .page-note p {
+            margin: 0;
+            font-size: 12px;
+            line-height: 1.7;
+            color: var(--arc-ink-2);
+        }
+
+        .stage {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 28px 24px 48px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .frame-wrap { display: flex; flex-direction: column; gap: 10px; }
+
+        .frame-cap {
+            font-family: var(--arc-font-code);
+            font-size: 9px;
+            letter-spacing: 1.05px;
+            text-transform: uppercase;
+            color: var(--arc-ink-2);
+        }
+
+        .frame {
+            position: relative;
+            width: 390px;
+            height: 844px;
+            overflow: hidden;
+            background: var(--arc-bg);
+            border: 1px solid var(--arc-hair);
+            border-radius: 4px;
+        }
+
+        .frame--wide { width: 1180px; height: 760px; }
+        /* 桌面版：内容栏恒为 760px 居中（见 01 §10 / --arc-container-max） */
+        .wide-inner { width: var(--arc-container-max); margin: 0 auto; }
+
+        /* ---------- 纸底网格 + 套准十字 ---------- */
+        .arc-backdrop {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                linear-gradient(to right, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) 0 0 / 48px 100%,
+                linear-gradient(to bottom, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) 24px 0 / 100% 48px;
+        }
+
+        .arc-reg { position: absolute; top: 60px; width: 7px; height: 7px; opacity: .15; pointer-events: none; }
+        .arc-reg::before, .arc-reg::after { content: ''; position: absolute; background: var(--arc-ink); }
+        .arc-reg::before { left: 3px; top: 0; width: .5px; height: 7px; }
+        .arc-reg::after { top: 3px; left: 0; height: .5px; width: 7px; }
+        .arc-reg--l { left: 21px; }
+        .arc-reg--r { right: 21px; }
+
+        /* ---------- 基础排版类 ---------- */
+        .arc-code {
+            font-family: var(--arc-font-code);
+            font-size: 9px;
+            line-height: 1.35;
+            font-weight: 500;
+            letter-spacing: 1.05px;
+            text-transform: uppercase;
+            color: var(--arc-ink-2);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .arc-code--inverse { background: var(--arc-ink); color: var(--arc-milk); padding: 3px 6px; }
+
+        .arc-page { position: relative; height: 100%; overflow-y: auto; padding: 24px 20px 20px; }
+        .arc-page::-webkit-scrollbar { width: 0; }
+
+        .arc-h1 {
+            margin: 0;
+            font-size: 23px;
+            line-height: 1.18;
+            font-weight: 800;
+            letter-spacing: -.7px;
+        }
+
+        .arc-pagehead { display: flex; align-items: flex-start; gap: 10px; }
+        .arc-pagehead__mark {
+            width: 26px; height: 26px; flex: none; border-radius: 3px;
+            background: var(--arc-ink); color: var(--arc-milk);
+            display: grid; place-items: center;
+            font-family: var(--arc-font-code); font-size: 11px; font-weight: 700;
+        }
+        .arc-pagehead__body { min-width: 0; }
+        .arc-pagehead__code { margin-top: 3px; }
+
+        .arc-section { margin-top: 18px; }
+        .arc-section__head { display: flex; align-items: center; gap: 9px; }
+        .arc-section__rule { flex: 1; height: 1px; background: var(--arc-hair); margin-right: 5px; }
+        .arc-section__dot { width: 3px; height: 3px; background: var(--arc-ink); flex: none; }
+        .arc-section__title {
+            margin: 7px 0 0;
+            font-size: 18px;
+            line-height: 1.25;
+            font-weight: 700;
+            letter-spacing: -.3px;
+        }
+        .arc-section__sub { margin-top: 5px; font-size: 12px; line-height: 1.5; color: var(--arc-ink-2); }
+
+        .arc-end {
+            margin-top: 8px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--arc-ink-3);
+        }
+
+        /* ---------- 筛选 chip ---------- */
+        .filters { display: flex; align-items: baseline; gap: 16px; margin-top: 16px; }
+        .chip {
+            position: relative;
+            padding-bottom: 4px;
+            font-size: 13px;
+            color: var(--arc-ink-3);
+            cursor: pointer;
+            transition: color var(--arc-t-contact) var(--arc-ease);
+        }
+        .chip.on { color: var(--arc-ink); font-weight: 600; }
+        .chip.on::after {
+            content: ''; position: absolute; left: 0; right: 0; bottom: 0;
+            height: 1.5px; background: var(--arc-ink);
+        }
+        .chip__n { margin-left: auto; font-family: var(--arc-font-code); font-size: 9px; letter-spacing: 1.05px; color: var(--arc-ink-3); }
+
+        /* ---------- 搜索：1px 底线 ---------- */
+        .search {
+            display: flex; align-items: center; gap: 8px;
+            margin-top: 12px; padding-bottom: 7px;
+            border-bottom: 1px solid var(--arc-hair);
+        }
+        .search input {
+            flex: 1; min-width: 0; border: 0; background: transparent; outline: none;
+            font-family: var(--arc-font-display); font-size: 14px; color: var(--arc-ink);
+        }
+        .search input::placeholder { color: var(--arc-ink-3); }
+        .search__go { font-size: 12px; color: var(--arc-ink-2); cursor: pointer; }
+        .search__go:hover { color: var(--arc-ink); }
+
+        /* ---------- 书架 ---------- */
+        .shelf { position: relative; margin-top: 6px; padding-top: 34px; }
+        .shelf__row {
+            position: relative;
+            display: flex; align-items: flex-end; justify-content: center; gap: 11px;
+            height: 210px;
+        }
+
+        .spine {
+            position: relative;
+            width: 17px;
+            height: 172px;
+            flex: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 7px 0 10px;
+            border: 1px solid rgba(24, 24, 24, .10);
+            border-radius: var(--arc-r-cover);
+            background: var(--arc-paper);
+            background-image: linear-gradient(90deg, transparent 68%, rgba(24, 24, 24, .045));
+            transform: translateY(var(--lift, 0px));
+        }
+
+        /* 书顶面：向右上延伸的平行四边形 + 页缘细线 */
+        .spine::before {
+            content: '';
+            position: absolute;
+            left: -1px; right: -1px; bottom: 100%;
+            height: 11px;
+            transform: skewX(-48deg);
+            transform-origin: bottom left;
+            background: #FCFAF6;
+            background-image: repeating-linear-gradient(90deg, transparent 0 2.5px, rgba(24, 24, 24, .05) 2.5px 3px);
+            border: 1px solid rgba(24, 24, 24, .10);
+            border-bottom: 0;
+            border-radius: 2px 2px 0 0;
+        }
+
+        .spine__code {
+            font-family: var(--arc-font-code);
+            font-size: 8px;
+            font-weight: 500;
+            letter-spacing: .4px;
+            color: var(--arc-ink);
+            line-height: 1;
+        }
+
+        .spine__name {
+            flex: 1;
+            margin-top: 8px;
+            writing-mode: vertical-rl;
+            text-orientation: sideways;
+            text-align: center;
+            font-size: 9.5px;
+            font-weight: 600;
+            line-height: 1.08;
+            letter-spacing: .12em;
+            color: var(--arc-ink);
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .spine__dot {
+            width: 4px; height: 4px; flex: none;
+            border: .6px solid rgba(24, 24, 24, .22);
+            border-radius: 50%;
+            margin-top: 8px;
+        }
+
+        /* 抽出的书：墨黑卡 + 白色编码带 */
+        .card {
+            position: absolute;
+            left: 50%;
+            bottom: 14px;
+            width: 108px;
+            height: 178px;
+            margin-left: -35.6px;
+            transform-origin: left bottom;
+            transform: matrix(.66, -.30, 0, 1, 0, 0);
+            padding: 16px 12px 0;
+            background: var(--arc-ink);
+            border-radius: var(--arc-r-cover);
+            transform-origin: bottom center;
+            box-shadow: 6px 10px 26px rgba(24, 24, 24, .20);
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+        }
+
+        .card__code { color: rgba(254, 253, 248, .55); }
+        .card__title {
+            margin-top: 26px;
+            color: var(--arc-milk);
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: -.4px;
+            line-height: 1.25;
+        }
+        .card__author { margin-top: 6px; font-size: 9px; color: rgba(254, 253, 248, .62); letter-spacing: .5px; }
+        .card__band {
+            position: absolute;
+            left: 0; right: 0; bottom: 0;
+            height: 26px;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--arc-milk);
+            border-top: 1px solid var(--arc-ink);
+            border-bottom: 1px solid var(--arc-ink);
+        }
+        .card__band .arc-code { color: var(--arc-ink); letter-spacing: 1.2px; }
+
+        .shelf__caption { display: flex; align-items: flex-end; gap: 12px; margin-top: 22px; }
+        .shelf__caption h2 {
+            margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.4px; line-height: 1.3;
+        }
+        .shelf__caption .by { margin-top: 4px; font-size: 12px; color: var(--arc-ink-2); }
+        .shelf__open {
+            margin-left: auto; font-size: 18px; line-height: 1;
+            color: var(--arc-ink); cursor: pointer; text-decoration: none;
+            transition: transform var(--arc-t-contact) var(--arc-ease);
+        }
+        .shelf__open:hover { transform: translate(2px, -2px); }
+
+        /* ---------- 书目行 ---------- */
+        .rows { margin-top: 4px; }
+        .row {
+            display: grid;
+            grid-template-columns: 74px 1fr 16px;
+            align-items: center;
+            gap: 10px;
+            padding: 11px 0;
+            border-bottom: 1px solid var(--arc-hair);
+            cursor: pointer;
+            transition: background var(--arc-t-contact) var(--arc-ease);
+        }
+        .row:hover { background: rgba(24, 24, 24, .022); }
+        .row__code { display: flex; flex-direction: column; gap: 3px; }
+        .row__dot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: var(--arc-ink); }
+        .row__title {
+            font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--arc-ink);
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .row:hover .row__title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+        .row__meta { margin-top: 4px; font-size: 12px; color: var(--arc-ink-2); }
+        .row__meta i { font-style: normal; color: var(--arc-ink-3); margin: 0 6px; }
+        .row__arrow { font-size: 14px; color: var(--arc-ink-3); transition: transform var(--arc-t-contact) var(--arc-ease), color var(--arc-t-contact); }
+        .row:hover .row__arrow { transform: translateX(2px); color: var(--arc-ink); }
+        .row--muted { opacity: .45; }
+
+        /* ---------- 页码 ---------- */
+        .pager { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 16px; }
+        .pager__arrow {
+            border: 0; background: transparent; padding: 4px 2px;
+            font-size: 15px; line-height: 1; color: var(--arc-ink-2); cursor: pointer;
+            transition: color var(--arc-t-contact) var(--arc-ease);
+        }
+        .pager__arrow:hover { color: var(--arc-ink); }
+        .pager__arrow[disabled] { opacity: .25; cursor: default; }
+        .pager__now { font-family: var(--arc-font-code); font-size: 11px; letter-spacing: 1.05px; color: var(--arc-ink); }
+        .pager__all { font-family: var(--arc-font-code); font-size: 11px; letter-spacing: 1.05px; color: var(--arc-ink-3); }
+
+        /* ---------- 详情页 ---------- */
+        .back { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--arc-ink-2); cursor: pointer; }
+        .back:hover { color: var(--arc-ink); }
+
+        .detail { display: flex; gap: 20px; margin-top: 20px; }
+        .detail__cover { position: relative; width: 124px; flex: none; }
+        .detail__cover .card {
+            position: relative;
+            left: 0; bottom: 0;
+            width: 100%; height: 188px;
+            margin: 0;
+            transform: none;
+            box-shadow: 0 10px 24px rgba(24, 24, 24, .14);
+        }
+        .detail__cover .card__title { margin-top: 30px; font-size: 18px; }
+        .detail__info { flex: 1; min-width: 0; }
+        .detail__title {
+            margin: 8px 0 0; font-size: 24px; line-height: 1.3; font-weight: 700; letter-spacing: -.4px;
+        }
+        .detail__meta { margin-top: 8px; font-size: 12px; color: var(--arc-ink-2); }
+        .detail__meta i { font-style: normal; color: var(--arc-ink-3); margin: 0 6px; }
+        .detail__desc { margin: 10px 0 0; font-size: 13px; line-height: 1.8; color: var(--arc-ink); }
+
+        .progress { margin-top: 18px; }
+        .progress__line { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .track { flex: 1; height: 1px; background: var(--arc-hair); position: relative; }
+        .track i { position: absolute; left: 0; top: -.5px; height: 2px; background: var(--arc-ink); }
+
+        /* 桌面变体：左封面 210px（01 §10），右信息放宽 */
+        .detail--wide { gap: 36px; margin-top: 16px; }
+        .detail--wide .detail__cover { width: 210px; }
+        .detail--wide .detail__cover .card { height: 340px; box-shadow: 0 14px 34px rgba(24, 24, 24, .16); }
+        .detail--wide .detail__cover .card__band { height: 30px; }
+        .detail--wide .card__code { font-size: 10px; }
+        .detail--wide .card__title { margin-top: 46px; font-size: 22px; letter-spacing: .02em; }
+        .detail--wide .card__author { font-size: 12px; }
+        .detail__title--wide { font-size: 30px; letter-spacing: -.6px; }
+        .detail--wide .detail__desc { font-size: 13.5px; line-height: 1.85; }
+        .detail--wide .progress { margin-top: 28px; }
+        .detail--wide .arc-section__head { margin-bottom: 6px; }
+
+        /* 桌面版下方两栏：03 NOTES | 04 FILE */
+        .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 46px; margin-top: 36px; }
+        .wide-inner > .actions { margin-top: 34px; }
+        .two-col .arc-section { margin: 0; }
+        .two-col .meta-list div { grid-template-columns: 52px 1fr; padding: 7px 0; }
+
+        .actions { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 10px 18px; border-radius: 2px; border: 1px solid transparent;
+            font-family: var(--arc-font-display); font-size: 13px; font-weight: 500;
+            cursor: pointer; transition: all var(--arc-t-contact) var(--arc-ease);
+        }
+        .btn--solid { background: var(--arc-ink); color: var(--arc-milk); }
+        .btn--solid:hover { background: #000; }
+        .btn--solid:active { transform: translateY(1px); }
+        .btn--outline { background: transparent; border-color: var(--arc-hair-strong); color: var(--arc-ink); }
+        .btn--outline:hover { border-color: var(--arc-ink); }
+        .muted { font-size: 12px; color: var(--arc-ink-3); }
+
+        .meta-list { margin: 10px 0 0; }
+        .meta-list > div {
+            display: grid; grid-template-columns: 54px 1fr; gap: 10px;
+            padding: 9px 0; border-bottom: 1px solid var(--arc-hair);
+        }
+        .meta-list dt { margin: 0; padding-top: 2px; }
+        .meta-list dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--arc-ink); }
+
+        /* ---------- 阅读器 ---------- */
+        .reader { position: relative; display: flex; flex-direction: column; height: 100%; background: var(--arc-read-bg); }
+        .reader__bar {
+            display: grid; grid-template-columns: 40px 1fr 40px; align-items: center;
+            padding: 14px 12px 10px;
+        }
+        .reader__icon { border: 0; background: transparent; padding: 4px; cursor: pointer; color: var(--arc-ink); font-size: 16px; line-height: 1; }
+        .reader__aa { font-family: var(--arc-font-code); font-size: 13px; letter-spacing: .5px; }
+        .reader__title { text-align: center; }
+        .reader__name { display: block; font-size: 13px; font-weight: 600; }
+        .reader__title .arc-code { margin-top: 2px; }
+        .reader__sub {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 8px 20px 9px; border-top: 1px solid var(--arc-hair); border-bottom: 1px solid var(--arc-hair);
+            font-size: 11px; color: var(--arc-ink-2);
+        }
+        /* 对标取值：19pt / 行高 1.72 / 字距 .1px / 段距 12px / 页边距 26-8-8（无首行缩进） */
+        .reader__body {
+            flex: 1; overflow: hidden; padding: 8px 26px 0;
+            font-family: var(--arc-font-reading);
+            font-size: 19px; line-height: 1.72; letter-spacing: .1px; text-align: justify;
+            color: var(--arc-read-ink);
+        }
+        .reader__body p { margin: 0 0 12px; text-indent: 0; }
+        .reader__body .chap { font-size: 15px; font-weight: 600; letter-spacing: .05em; margin-bottom: 12px; }
+        .reader__foot {
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+            padding: 10px 18px 16px; border-top: 1px solid var(--arc-hair);
+            color: var(--arc-ink-3); font-size: 11px;
+        }
+        .reader__step { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--arc-ink-2); font-size: 11px; cursor: pointer; padding: 4px 0; }
+        .reader__step:last-child { justify-self: end; }
+        .reader__step[disabled] { opacity: .3; cursor: default; }
+        .reader__pos { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+
+        /* 桌面变体：栏与栏之间是通版发丝线，正文仍是 760px 书栏（19px/1.72 不变） */
+        .reader--wide .reader__bar { display: block; padding: 0; }
+        .reader--wide .reader__bar-inner {
+            display: grid; grid-template-columns: 44px 1fr 44px; align-items: center;
+            padding: 22px 0 16px;
+        }
+        .reader--wide .reader__bar-inner > .reader__icon:last-child { justify-self: end; }
+        .reader--wide .reader__name { font-size: 14px; letter-spacing: .01em; }
+        .reader--wide .reader__sub { padding: 0; }
+        .reader--wide .reader__sub-inner {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 11px 0 12px;
+        }
+        .reader--wide .reader__body { padding: 20px 0 0; }
+        .reader--wide .reader__foot { display: block; padding: 0; }
+        .reader--wide .reader__foot-inner {
+            display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+            padding: 12px 0 22px;
+        }
+
+        /* ---------- 令牌条 ---------- */
+        .tokens {
+            max-width: 1180px; margin: 0 auto 60px; padding: 24px;
+            background: var(--arc-bg); border: 1px solid var(--arc-hair); border-radius: 4px;
+        }
+        .tokens h2 { margin: 0 0 14px; font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+        .swatches { display: flex; flex-wrap: wrap; gap: 14px; }
+        .swatch { width: 132px; }
+        .swatch__box { height: 54px; border: 1px solid var(--arc-hair); border-radius: 3px; }
+        .swatch__name { margin-top: 6px; font-family: var(--arc-font-code); font-size: 9px; letter-spacing: 1.05px; text-transform: uppercase; color: var(--arc-ink-2); }
+        .typescale { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+        .typescale > div { display: flex; align-items: baseline; gap: 14px; }
+        .typescale .arc-code { width: 108px; flex: none; }
+    </style>
+</head>
+<body>
+
+<div class="page-note">
+    <h1>在线图书馆 · Archive 风格样张</h1>
+    <p>
+        纯静态、零依赖、不连后端 —— 用来在改代码之前把风格定死。
+        数据取自 <code>test.db_library_resource</code> 的真实书目。
+        对照文档：<code>01-设计规范.md</code> / <code>02-重构方案.md</code>。
+        <br>
+        <strong>主场景是桌面浏览器（1280–1920）</strong>，所以前三个 1180px 的宽屏才是真正的验收目标；
+        后面三张 390px 是手机端的兜底参考（手机端非目标，只求不塌）。
+    </p>
+</div>
+
+<div class="stage">
+    <div class="frame-wrap">
+        <div class="frame-cap">01 / 列表页 · 1180PX · 主场景</div>
+        <div class="frame frame--wide">
+            <div class="arc-backdrop"></div>
+            <span class="arc-reg arc-reg--l"></span>
+            <span class="arc-reg arc-reg--r"></span>
+
+            <div class="arc-page" style="padding:34px 0 28px">
+                <div style="max-width:var(--arc-container-max);margin:0 auto;">
+                    <div class="arc-pagehead">
+                        <div class="arc-pagehead__mark">阅</div>
+                        <div class="arc-pagehead__body">
+                            <h1 class="arc-h1">在线图书馆</h1>
+                            <div class="arc-code arc-pagehead__code">LIBRARY / READING ARCHIVE</div>
+                        </div>
+                    </div>
+
+                    <div class="filters">
+                        <span class="chip on">全部</span>
+                        <span class="chip">专业</span>
+                        <span class="chip">文学</span>
+                        <span class="chip">考试</span>
+                        <span class="chip">其他</span>
+                        <span class="chip__n">19</span>
+                    </div>
+
+                    <div class="search">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="6.5"></circle>
+                            <path d="M16 16l4.5 4.5"></path>
+                        </svg>
+                        <input placeholder="书名 / 作者"/>
+                        <span class="search__go">检索</span>
+                    </div>
+
+                    <div class="arc-section">
+                        <div class="arc-section__head">
+                            <span class="arc-code">01 / CATALOG</span>
+                            <span class="arc-section__rule"></span>
+                            <span class="arc-section__dot"></span>
+                        </div>
+                        <h3 class="arc-section__title">全部资源</h3>
+                        <div class="arc-section__sub">共 19 种 · 按最近更新排序</div>
+                    </div>
+
+                    <div class="rows">
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00014</span></div>
+                            <div>
+                                <div class="row__title">百年孤独</div>
+                                <div class="row__meta">加西亚·马尔克斯<i>·</i>文学<i>·</i>EPUB · 466 KB<i>·</i>已读 37%</div>
+                            </div>
+                            <div class="row__arrow">→</div>
+                        </div>
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00012</span></div>
+                            <div>
+                                <div class="row__title">论语（公版示例）</div>
+                                <div class="row__meta">孔子及弟子<i>·</i>文学<i>·</i>PDF · 68 KB</div>
+                            </div>
+                            <div class="row__arrow">→</div>
+                        </div>
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00011</span></div>
+                            <div>
+                                <div class="row__title">算法导论</div>
+                                <div class="row__meta">Thomas H. Cormen<i>·</i>专业<i>·</i>外部链接 ↗</div>
+                            </div>
+                            <div class="row__arrow">↗</div>
+                        </div>
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00009</span></div>
+                            <div>
+                                <div class="row__title">数据结构与算法分析</div>
+                                <div class="row__meta">Mark Allen Weiss<i>·</i>专业<i>·</i>外部链接 ↗</div>
+                            </div>
+                            <div class="row__arrow">↗</div>
+                        </div>
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00006</span></div>
+                            <div>
+                                <div class="row__title">人类简史</div>
+                                <div class="row__meta">尤瓦尔·赫拉利<i>·</i>其他<i>·</i>外部链接 ↗</div>
+                            </div>
+                            <div class="row__arrow">↗</div>
+                        </div>
+                        <div class="row row--muted" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00002</span></div>
+                            <div>
+                                <div class="row__title">深入理解计算机系统</div>
+                                <div class="row__meta">Randal E. Bryant<i>·</i>专业<i>·</i>暂无可读文件</div>
+                            </div>
+                            <div class="row__arrow">·</div>
+                        </div>
+                        <div class="row" style="grid-template-columns:120px 1fr 16px">
+                            <div class="row__code"><span class="arc-code">WK-00001</span></div>
+                            <div>
+                                <div class="row__title">Java核心技术 卷I</div>
+                                <div class="row__meta">凯·S.霍斯特曼<i>·</i>专业<i>·</i>外部链接 ↗</div>
+                            </div>
+                            <div class="row__arrow">↗</div>
+                        </div>
+                    </div>
+
+                    <div class="pager">
+                        <button class="pager__arrow" disabled>‹</button>
+                        <span><span class="pager__now">01</span> <span class="pager__all">/ 02</span></span>
+                        <button class="pager__arrow">›</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== ② 详情页 · 桌面 ==================== -->
+    <div class="frame-wrap">
+        <div class="frame-cap">02 / 详情页 · 1180PX · 主场景</div>
+        <div class="frame frame--wide">
+            <div class="arc-backdrop"></div>
+            <span class="arc-reg arc-reg--l"></span>
+            <span class="arc-reg arc-reg--r"></span>
+
+            <div class="arc-page" style="padding:28px 0 26px">
+                <div class="wide-inner">
+                    <span class="back">‹ 全部资源</span>
+
+                    <div class="detail detail--wide">
+                        <div class="detail__cover">
+                            <div class="card">
+                                <div class="arc-code card__code">NO.14</div>
+                                <div class="card__title">百年孤独</div>
+                                <div class="card__author">加西亚·马尔克斯</div>
+                                <div class="card__band"><span class="arc-code">WK-00014</span></div>
+                            </div>
+                        </div>
+                        <div class="detail__info">
+                            <div class="arc-code">WK-00014</div>
+                            <h1 class="detail__title detail__title--wide">百年孤独</h1>
+                            <div class="detail__meta">加西亚·马尔克斯<i>·</i>文学<i>·</i>EPUB<i>·</i>466 KB<i>·</i>2026-11-02 入库</div>
+                            <p class="detail__desc">布恩迪亚家族七代人的传奇故事，以及加勒比海沿岸小镇马孔多的百年兴衰。馆藏为公版示例文件，支持站内分页阅读；翻页后进度自动保存，刷新页面可从上次位置继续。</p>
+
+                            <div class="progress">
+                                <div class="arc-section__head">
+                                    <span class="arc-code">02 / PROGRESS</span>
+                                    <span class="arc-section__rule"></span>
+                                    <span class="arc-section__dot"></span>
+                                </div>
+                                <div class="progress__line">
+                                    <span class="arc-code">已读 37%</span>
+                                    <span class="track"><i style="width:37%"></i></span>
+                                    <span class="arc-code">P.142 / 386</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="two-col">
+                        <div class="arc-section">
+                            <div class="arc-section__head">
+                                <span class="arc-code">03 / NOTES</span>
+                                <span class="arc-section__rule"></span>
+                                <span class="arc-section__dot"></span>
+                            </div>
+                            <h3 class="arc-section__title">阅读说明</h3>
+                            <div class="arc-section__sub">站内阅读支持分页、字号调节与目录跳转；翻页后进度自动保存。也可通过外部链接前往原站点查阅。</div>
+                        </div>
+
+                        <div class="arc-section">
+                            <div class="arc-section__head">
+                                <span class="arc-code">04 / FILE</span>
+                                <span class="arc-section__rule"></span>
+                                <span class="arc-section__dot"></span>
+                            </div>
+                            <dl class="meta-list">
+                                <div><dt class="arc-code">格式</dt><dd>EPUB 3 · 站内可分页阅读</dd></div>
+                                <div><dt class="arc-code">大小</dt><dd>466 KB</dd></div>
+                                <div><dt class="arc-code">入库</dt><dd>2026-11-02 · 馆员上传</dd></div>
+                                <div><dt class="arc-code">来源</dt><dd>站内文件（非实时对接）</dd></div>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn btn--solid">继续阅读</button>
+                        <button class="btn btn--outline">外部链接 ↗</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== ③ 阅读器 · 桌面 ==================== -->
+    <div class="frame-wrap">
+        <div class="frame-cap">03 / 阅读器 · 1180PX · 主场景</div>
+        <div class="frame frame--wide">
+            <div class="reader reader--wide">
+                <div class="reader__bar">
+                    <div class="wide-inner reader__bar-inner">
+                        <button class="reader__icon">‹</button>
+                        <div class="reader__title">
+                            <span class="reader__name">论语（公版示例）</span>
+                            <div class="arc-code">READ / WK-00012</div>
+                        </div>
+                        <button class="reader__icon reader__aa">AA</button>
+                    </div>
+                </div>
+
+                <div class="reader__sub">
+                    <div class="wide-inner reader__sub-inner">
+                        <span>学而篇第一</span>
+                        <span class="arc-code">1 / 20 页 · 5%</span>
+                    </div>
+                </div>
+
+                <div class="reader__body">
+                    <div class="wide-inner">
+                        <p>子曰：「学而时习之，不亦说乎？有朋自远方来，不亦乐乎？人不知而不愠，不亦君子乎？」</p>
+                        <p>有子曰：「其为人也孝弟，而好犯上者，鲜矣；不好犯上，而好作乱者，未之有也。君子务本，本立而道生。孝弟也者，其为仁之本与！」</p>
+                        <p>子曰：「巧言令色，鲜矣仁。」</p>
+                        <p>曾子曰：「吾日三省吾身：为人谋而不忠乎？与朋友交而不信乎？传不习乎？」</p>
+                        <p>子曰：「道千乘之国，敬事而信，节用而爱人，使民以时。」</p>
+                        <p>子曰：「弟子入则孝，出则弟，谨而信，泛爱众，而亲仁。行有余力，则以学文。」</p>
+                        <p>子夏曰：「贤贤易色；事父母，能竭其力；事君，能致其身；与朋友交，言而有信。虽曰未学，吾必谓之学矣。」</p>
+                        <p>子曰：「君子不重则不威，学则不固。主忠信，无友不如己者。过则勿惮改。」</p>
+                        <p>曾子曰：「慎终追远，民德归厚矣。」</p>
+                    </div>
+                </div>
+
+                <div class="reader__foot">
+                    <div class="wide-inner reader__foot-inner">
+                        <button class="reader__step" disabled>← 上一章</button>
+                        <div class="reader__pos">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 5.5h6a2 2 0 0 1 2 2V19a1.6 1.6 0 0 0-1.6-1.6H4z"></path>
+                                <path d="M20 5.5h-6a2 2 0 0 0-2 2V19a1.6 1.6 0 0 1 1.6-1.6H20z"></path>
+                            </svg>
+                            <span class="arc-code">1 / 20</span>
+                        </div>
+                        <button class="reader__step">下一章 →</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="stage">
+
+    <!-- ==================== ① 列表页 ==================== -->
+    <div class="frame-wrap">
+        <div class="frame-cap">04-A / 列表 · 390PX · 兜底</div>
+        <div class="frame">
+            <div class="arc-backdrop"></div>
+            <span class="arc-reg arc-reg--l"></span>
+            <span class="arc-reg arc-reg--r"></span>
+
+            <div class="arc-page">
+                <div class="arc-pagehead">
+                    <div class="arc-pagehead__mark">阅</div>
+                    <div class="arc-pagehead__body">
+                        <h1 class="arc-h1">在线图书馆</h1>
+                        <div class="arc-code arc-pagehead__code">LIBRARY / READING ARCHIVE</div>
+                    </div>
+                </div>
+
+                <!-- 书架：继续阅读 -->
+                <div class="arc-section__head" style="margin-top:12px">
+                    <span class="arc-code">00 / CONTINUE</span>
+                    <span class="arc-section__rule"></span>
+                    <span class="arc-section__dot"></span>
+                </div>
+                <h3 class="arc-section__title">继续阅读</h3>
+
+                <div class="shelf">
+                    <div class="shelf__row">
+                        <div class="spine" style="--lift:3px">
+                            <span class="spine__code">08</span>
+                            <span class="spine__name">考研数学</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:2px">
+                            <span class="spine__code">07</span>
+                            <span class="spine__name">四级真题</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:1px">
+                            <span class="spine__code">05</span>
+                            <span class="spine__name">算法导论</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:0px">
+                            <span class="spine__code">04</span>
+                            <span class="spine__name">活着</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:-2px">
+                            <span class="spine__code">12</span>
+                            <span class="spine__name">论语</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:-2px">
+                            <span class="spine__code">03</span>
+                            <span class="spine__name">人类简史</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:0px">
+                            <span class="spine__code">02</span>
+                            <span class="spine__name">深入理解计算机系统</span>
+                            <span class="spine__dot"></span>
+                        </div>
+                        <div class="spine" style="--lift:1px">
+                            <span class="spine__code">01</span>
+                            <span class="spine__name">Java核心技术</span>
+                            <span class="spine__dot"></span>
+                        </div>
+
+                        <!-- 抽出的书 = 继续阅读 -->
+                        <div class="card">
+                            <div class="arc-code card__code">NO.14</div>
+                            <div class="card__title">百年孤独</div>
+                            <div class="card__author">加西亚·马尔克斯</div>
+                            <div class="card__band"><span class="arc-code">WK-00014</span></div>
+                        </div>
+                    </div>
+
+                    <div class="shelf__caption">
+                        <div>
+                            <h2>百年孤独</h2>
+                            <div class="by">加西亚·马尔克斯 · 文学 · EPUB</div>
+                        </div>
+                        <a class="shelf__open" title="继续阅读">↗</a>
+                    </div>
+                </div>
+
+                <!-- 筛选 -->
+                <div class="filters">
+                    <span class="chip on">全部</span>
+                    <span class="chip">专业</span>
+                    <span class="chip">文学</span>
+                    <span class="chip">考试</span>
+                    <span class="chip">其他</span>
+                    <span class="chip__n">19</span>
+                </div>
+
+                <!-- 搜索 -->
+                <div class="search">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                         stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="6.5"></circle>
+                        <path d="M16 16l4.5 4.5"></path>
+                    </svg>
+                    <input placeholder="书名 / 作者"/>
+                    <span class="search__go">检索</span>
+                </div>
+
+                <div class="arc-section">
+                    <div class="arc-section__head">
+                        <span class="arc-code">01 / CATALOG</span>
+                        <span class="arc-section__rule"></span>
+                        <span class="arc-section__dot"></span>
+                    </div>
+                    <h3 class="arc-section__title">全部资源</h3>
+                    <div class="arc-section__sub">共 19 种 · 按最近更新排序</div>
+                </div>
+
+                <div class="rows">
+                    <div class="row">
+                        <div class="row__code"><span class="arc-code">WK-00014</span></div>
+                        <div>
+                            <div class="row__title">百年孤独</div>
+                            <div class="row__meta">加西亚·马尔克斯<i>·</i>文学<i>·</i>EPUB · 466 KB</div>
+                        </div>
+                        <div class="row__arrow">→</div>
+                    </div>
+                    <div class="row">
+                        <div class="row__code"><span class="arc-code">WK-00012</span></div>
+                        <div>
+                            <div class="row__title">论语（公版示例）</div>
+                            <div class="row__meta">孔子及弟子<i>·</i>文学<i>·</i>PDF · 68 KB</div>
+                        </div>
+                        <div class="row__arrow">→</div>
+                    </div>
+                    <div class="row">
+                        <div class="row__code"><span class="arc-code">WK-00009</span></div>
+                        <div>
+                            <div class="row__title">中国大学MOOC</div>
+                            <div class="row__meta">高等教育出版社<i>·</i>其他<i>·</i>外部链接 ↗</div>
+                        </div>
+                        <div class="row__arrow">↗</div>
+                    </div>
+                </div>
+
+                <div class="pager">
+                    <button class="pager__arrow" disabled>‹</button>
+                    <span><span class="pager__now">01</span> <span class="pager__all">/ 02</span></span>
+                    <button class="pager__arrow">›</button>
+                </div>
+                <div class="arc-end">已经到底了</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ② 详情页 ==================== -->
+    <div class="frame-wrap">
+        <div class="frame-cap">04-B / 详情 · 390PX · 兜底</div>
+        <div class="frame">
+            <div class="arc-backdrop"></div>
+            <span class="arc-reg arc-reg--l"></span>
+            <span class="arc-reg arc-reg--r"></span>
+
+            <div class="arc-page">
+                <span class="back">‹ 全部资源</span>
+
+                <div class="detail">
+                    <div class="detail__cover">
+                        <div class="card">
+                            <div class="arc-code card__code">NO.14</div>
+                            <div class="card__title">百年孤独</div>
+                            <div class="card__author">加西亚·马尔克斯</div>
+                            <div class="card__band"><span class="arc-code">WK-00014</span></div>
+                        </div>
+                    </div>
+                    <div class="detail__info">
+                        <div class="arc-code">WK-00014</div>
+                        <h1 class="detail__title">百年孤独</h1>
+                        <div class="detail__meta">
+                            加西亚·马尔克斯<i>·</i>文学<i>·</i>EPUB · 466 KB
+                        </div>
+                        <p class="detail__desc">
+                            布恩迪亚家族七代人的传奇故事，以及加勒比海沿岸小镇马孔多的百年兴衰。馆藏为公版示例文件，支持站内分页阅读。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="progress">
+                    <div class="arc-section__head">
+                        <span class="arc-code">02 / PROGRESS</span>
+                        <span class="arc-section__rule"></span>
+                        <span class="arc-section__dot"></span>
+                    </div>
+                    <div class="progress__line">
+                        <span class="arc-code">已读 37%</span>
+                        <span class="track"><i style="width:37%"></i></span>
+                        <span class="arc-code">P.142 / 386</span>
+                    </div>
+                </div>
+
+                <div class="arc-section">
+                    <div class="arc-section__head">
+                        <span class="arc-code">03 / NOTES</span>
+                        <span class="arc-section__rule"></span>
+                        <span class="arc-section__dot"></span>
+                    </div>
+                    <h3 class="arc-section__title">阅读说明</h3>
+                    <div class="arc-section__sub">
+                        站内阅读支持分页、字号调节与目录跳转；翻页后进度自动保存。也可通过外部链接前往原站点查阅。
+                    </div>
+                </div>
+
+                <div class="arc-section">
+                    <div class="arc-section__head">
+                        <span class="arc-code">04 / FILE</span>
+                        <span class="arc-section__rule"></span>
+                        <span class="arc-section__dot"></span>
+                    </div>
+                    <dl class="meta-list">
+                        <div><dt class="arc-code">格式</dt><dd>EPUB 3 · 站内可分页阅读</dd></div>
+                        <div><dt class="arc-code">大小</dt><dd>466 KB</dd></div>
+                        <div><dt class="arc-code">入库</dt><dd>2026-11-02 · 馆员上传</dd></div>
+                        <div><dt class="arc-code">来源</dt><dd>站内文件（非实时对接）</dd></div>
+                    </dl>
+                </div>
+
+                <div class="actions">
+                    <button class="btn btn--solid">继续阅读</button>
+                    <button class="btn btn--outline">外部链接 ↗</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ③ 阅读器 ==================== -->
+    <div class="frame-wrap">
+        <div class="frame-cap">04-C / 阅读器 · 390PX · 兜底</div>
+        <div class="frame">
+            <div class="reader">
+                <div class="reader__bar">
+                    <button class="reader__icon">‹</button>
+                    <div class="reader__title">
+                        <span class="reader__name">论语（公版示例）</span>
+                        <div class="arc-code">READ / WK-00012</div>
+                    </div>
+                    <button class="reader__icon reader__aa">AA</button>
+                </div>
+
+                <div class="reader__sub">
+                    <span>学而篇第一</span>
+                    <span><span class="arc-code">1 / 20 页 · 5%</span></span>
+                </div>
+
+                <div class="reader__body">
+                    <p>子曰：「学而时习之，不亦说乎？有朋自远方来，不亦乐乎？人不知而不愠，不亦君子乎？」</p>
+                    <p>有子曰：「其为人也孝弟，而好犯上者，鲜矣；不好犯上，而好作乱者，未之有也。君子务本，本立而道生。孝弟也者，其为仁之本与！」</p>
+                    <p>子曰：「巧言令色，鲜矣仁。」</p>
+                    <p>曾子曰：「吾日三省吾身：为人谋而不忠乎？与朋友交而不信乎？传不习乎？」</p>
+                    <p>子曰：「道千乘之国，敬事而信，节用而爱人，使民以时。」</p>
+                    <p>子曰：「弟子入则孝，出则弟，谨而信，泛爱众，而亲仁。行有余力，则以学文。」</p>
+                    <p>子夏曰：「贤贤易色；事父母，能竭其力；事君，能致其身；与朋友交，言而有信。虽曰未学，吾必谓之学矣。」</p>
+                </div>
+
+                <div class="reader__foot">
+                    <button class="reader__step" disabled>← 上一章</button>
+                    <div class="reader__pos">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.72" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 5.5h6a2 2 0 0 1 2 2V19a1.6 1.6 0 0 0-1.6-1.6H4z"></path>
+                            <path d="M20 5.5h-6a2 2 0 0 0-2 2V19a1.6 1.6 0 0 1 1.6-1.6H20z"></path>
+                        </svg>
+                        <span class="arc-code">1 / 20</span>
+                    </div>
+                    <button class="reader__step">下一章 →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== ⑤ 令牌 ==================== -->
+<div class="tokens">
+    <h2>令牌（抄进 archive.css 即可）</h2>
+    <div class="swatches">
+        <div class="swatch"><div class="swatch__box" style="background:#F4F3EF"></div><div class="swatch__name">bg #F4F3EF</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#FDFCFA"></div><div class="swatch__name">surface #FDFCFA</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#FEFDF8"></div><div class="swatch__name">milk #FEFDF8</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#FAF8F4"></div><div class="swatch__name">paper #FAF8F4</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#181818"></div><div class="swatch__name">ink #181818</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#646B62"></div><div class="swatch__name">ink-2 #646B62</div></div>
+        <div class="swatch"><div class="swatch__box" style="background:#D8DBD5"></div><div class="swatch__name">hair #D8DBD5</div></div>
+    </div>
+
+    <div class="typescale">
+        <div><span class="arc-code">23 / 800 / -.7</span><span style="font-size:23px;font-weight:800;letter-spacing:-.7px">在线图书馆</span></div>
+        <div><span class="arc-code">18 / 700 / -.3</span><span style="font-size:18px;font-weight:700;letter-spacing:-.3px">最近更新</span></div>
+        <div><span class="arc-code">15 / 600</span><span style="font-size:15px;font-weight:600">百年孤独</span></div>
+        <div><span class="arc-code">14 / 500</span><span style="font-size:14px;font-weight:500">默认正文、按钮、输入框</span></div>
+        <div><span class="arc-code">12 / 400</span><span style="font-size:12px;color:#646B62">说明文字 · 作者 · 元信息</span></div>
+        <div><span class="arc-code">9 / 500 / 1.05</span><span class="arc-code">WK-00014 · 01 / CATALOG</span></div>
+        <div><span class="arc-code">19 / 1.72 serif</span><span style="font-family:var(--arc-font-reading);font-size:19px;line-height:1.6">阅读器正文：学而时习之</span></div>
+    </div>
+</div>
+
+</body>
+</html>
