@@ -7,24 +7,28 @@
 
 ## 一、安装依赖
 
-复用 `py2` 的虚拟环境（它已经有 ddddocr / onnxruntime / opencv / Pillow / numpy，
-单独建 venv 要重下上百 MB）：
+用服务目录里自带的 `.venv`（已含 ddddocr / onnxruntime / opencv / Pillow / numpy，
+重建要重下上百 MB 的 onnxruntime 模型）：
 
-```powershell
-C:\Users\qiang\Desktop\1\py2\.venv\Scripts\python.exe -m pip install fastapi uvicorn -i https://pypi.tuna.tsinghua.edu.cn/simple
+```bash
+cd grade-service
+.venv/bin/python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
+
+> Windows 时期用的是 `C:\Users\qiang\Desktop\1\py2\.venv`，现在换到本机 Linux，
+> 一律用 `./.venv`（已在 `.gitignore` 里）。`start.cmd` 只是给 Windows 留的，Linux 用 `./start.sh`。
 
 ## 二、启动
 
-```powershell
+```bash
 cd grade-service
-.\start.cmd
+./start.sh
 ```
 
 或者手动：
 
-```powershell
-C:\Users\qiang\Desktop\1\py2\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000 --app-dir .
+```bash
+.venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8000 --app-dir .
 ```
 
 自检：浏览器打开 <http://127.0.0.1:8000/grade/api/health>，
@@ -97,9 +101,8 @@ C:\Users\qiang\Desktop\1\py2\.venv\Scripts\python.exe -m uvicorn app:app --host 
 
 shelf token 过期但门户 cookie 仍有效时，服务会用 cookie 自动续期——**这条路同样不需要滑块**。
 
-```powershell
-$env:GRADE_PERSIST_CREDENTIAL = "1"
-.\start.cmd
+```bash
+GRADE_PERSIST_CREDENTIAL=1 ./start.sh
 ```
 
 **代价与边界**：凭据以明文 bearer 形式落盘到 `.credentials/<学号>.json`，它等价于你账号的访问权。
