@@ -1,9 +1,16 @@
+<!--
+  管理后台 → 校园服务 → 课程表。
+  只读 + 删除：课程属于用户个人（db_course.uid），管理员不替学生改课表（AGENTS.md 坑 24 的设计取舍）。
+  列表带 username，管理员只能通过搜索姓名/课程名判断是谁的课；
+  删除走 POST /api/admin/campus/courses/delete，前端不做二次确认以外的校验。
+-->
 <script setup>
 import {onMounted, ref} from 'vue'
 import {Delete} from '@element-plus/icons-vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {apiAdminCampusCourseDelete, apiAdminCampusCourses} from '@/net/api'
 
+// 下标 0 留空串：后端 weekday 是 1-7，直接用数字当索引比 find 更省事
 const weekdays = ['', '周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const list = ref([])
 const loading = ref(false)
@@ -12,6 +19,7 @@ const pageSize = 10
 const total = ref(0)
 const keyword = ref('')
 
+/** 分页查询全部用户的课程；keyword 同时匹配课程名/教师/地点/用户名（由后端决定） */
 function load(target = 1) {
     loading.value = true
     page.value = target
@@ -27,6 +35,11 @@ function load(target = 1) {
     })
 }
 
+/**
+ * 删除课程（管理员权限）。
+ * 删的是当前页唯一一条且不在第一页时，先把页码退一格再刷新，
+ * 否则会出现「删完停在空白页」的观感问题。
+ */
 function remove(id) {
     ElMessageBox.confirm('确定删除这门课程吗？', '删除课程', {
         confirmButtonText: '删除',
@@ -50,6 +63,7 @@ onMounted(() => load(1))
             <el-input v-model="keyword" placeholder="搜索课程/教师/地点..." clearable style="width: 260px"
                       @keyup.enter="load(1)" @clear="load(1)"/>
             <el-button @click="load(1)">查询</el-button>
+            <!-- 把设计取舍写在界面上，避免答辩时被问「为什么不能编辑」 -->
             <span class="hint">管理员只查看和删除课程，不替用户修改课表</span>
         </div>
 

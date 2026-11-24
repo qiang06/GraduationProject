@@ -1,3 +1,16 @@
+<!--
+  帖子列表 —— 帖子广场（/index）与三个分类页（失物招领 / 校园活动 / 表白墙）共用同一个组件。
+
+  - 页面身份全部来自路由：route.meta.title / meta.hint 决定标题与提示语，meta.typeCode 决定发帖预设分类；
+    顶部的分类 chips 只改 ?type=id 复用同一个列表，不跳路由。注意「全部」是 id=0 的伪分类（由 IndexView 插进 types）。
+  - 列表是无限滚动：底部 sentinel + IntersectionObserver（setupListObserver），没有上一页/下一页按钮；
+    listGeneration 是防竞态的世代号 —— 切分类/搜索/发帖后 resetList() 会自增，旧请求回来发现世代变了就直接丢弃，
+    否则慢请求会把上一次筛选的结果追加到新列表尾部。
+  - 公告卡片不是硬编码：onMounted 时 GET /api/forum/announcement，正文 v-html 渲染（后端已做 sanitize）。
+  - 天气卡片右上角「切换城市」：搜索走 /weather/search，选中后存 localStorage.forum:weatherCity，
+    下次进来优先按城市 id 取；既没定位也没选过时用 DEFAULT_CITY（北京）。
+  - IndexView 对本组件开了 keep-alive，切分类页会保留滚动位置与筛选条件，所以还要处理 onActivated 的刷新。
+-->
 <script setup>
 import LightCard from "@/components/LightCard.vue";
 import {ArrowRightBold, Calendar, ChatDotSquare, CollectionTag, EditPen, Link, Loading, Star} from "@element-plus/icons-vue";
@@ -6,6 +19,7 @@ import {useRoute, useRouter} from "vue-router";
 import Weather from '@/components/Weather.vue'
 import {ElMessage} from "element-plus";
 import {
+    apiForumAnnouncement,
     apiForumCitySearch,
     apiForumCreate,
     apiForumIp,
@@ -57,6 +71,29 @@ const weather = reactive({
     failed: false,
     error: ''
 })
+
+// 论坛公告：内容由后台「论坛公告」区域维护，取不到时显示占位文案
+const announcement = reactive({
+    title: '论坛公告',
+    content: '',
+    updateTime: null
+})
+
+const announcementTime = computed(() => {
+    if (!announcement.updateTime) return ''
+    const date = new Date(announcement.updateTime)
+    if (Number.isNaN(date.getTime())) return ''
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日更新`
+})
+
+function loadAnnouncement() {
+    apiForumAnnouncement(data => {
+        if (!data) return
+        announcement.title = data.title || '论坛公告'
+        announcement.content = data.content || ''
+        announcement.updateTime = data.updateTime || null
+    }, () => {})
+}
 
 // 浏览器定位不可用时的默认城市；可以改成学校所在城市
 const DEFAULT_CITY = {id: '101010100', name: '北京'}
@@ -388,6 +425,7 @@ function chooseCity(city) {
 }
 
 locateAndLoadWeather()
+loadAnnouncement()
 
 apiForumIp(
     success => {
@@ -516,21 +554,12 @@ apiForumIp(
                         <el-icon>
                             <CollectionTag/>
                         </el-icon>
-                        论坛公告
+                        {{ announcement.title }}
                     </div>
                     <el-divider style="margin: 10px 0"/>
-                    <div style="font-size: 14px;margin: 10px;color: grey">
-                        亲爱的同学们：<br/><br/>
-                        为营造健康、文明、和谐的校园网络环境，保障论坛交流质量，现就校园论坛发帖规范及相关注意事项公告如下：<br/><br/>
-                        <b>内容要求</b><br/>
-                        发帖内容需积极向上，与校园生活、学习、活动等相关，禁止发布广告、虚假信息、人身攻击或违反法律法规的内容。<br/>
-                        鼓励分享学习经验、活动资讯、校园趣事等正能量内容。<br/><br/>
-                        <b>文明交流</b><br/>
-                        讨论时请保持理性，尊重他人观点，禁止恶意引战、谩骂或使用不文明语言。<br/>
-                        如遇争议，可联系版主或管理员协调处理。<br/>
-                        <el-divider style="margin: 10px 0"/>
-                        2025年8月9日
-                    </div>
+                    <div class="announcement-body"
+                         v-html="announcement.content || '暂无公告，管理员可在后台「论坛公告」中编辑。'"/>
+                    <div v-if="announcementTime" class="announcement-time">{{ announcementTime }}</div>
                 </light-card>
                 <light-card style="margin-top: 10px">
                     <div style="display: flex; justify-content: space-between; align-items: center">
@@ -596,6 +625,40 @@ apiForumIp(
     justify-content: space-between;
     color: grey;
     font-size: 14px;
+}
+
+// 后台维护的公告正文（HTML），限制在卡片内滚动，避免长公告把侧栏撑长
+.announcement-body {
+    max-height: 260px;
+    overflow-y: auto;
+    margin: 10px;
+    font-size: 14px;
+    line-height: 1.75;
+    color: grey;
+    word-break: break-word;
+
+    :deep(p) {
+        margin: 0 0 8px;
+    }
+
+    :deep(p:last-child) {
+        margin-bottom: 0;
+    }
+
+    :deep(img) {
+        max-width: 100%;
+        height: auto;
+    }
+
+    :deep(a) {
+        color: var(--el-color-primary);
+    }
+}
+
+.announcement-time {
+    margin: 10px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
 }
 
 .type-tabs {

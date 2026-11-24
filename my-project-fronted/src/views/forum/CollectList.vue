@@ -1,3 +1,9 @@
+<!--
+  我的收藏（/index/collects）。
+  数据来自 /api/forum/collects，按收藏时间倒序，只返回帖子仍然存在的记录
+  （作者删帖会级联清互动，所以这里不会出现「点进去 404」）。
+  卡片里的「取消收藏」用 @click.stop，避免冒泡触发整卡的跳转。
+-->
 <script setup>
 import {onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
@@ -11,6 +17,7 @@ const router = useRouter()
 const list = ref([])
 const loading = ref(false)
 
+/** 拉取收藏列表（接口不分页，一次返回全部） */
 function load() {
     loading.value = true
     apiForumCollects(data => {
@@ -22,6 +29,10 @@ function load() {
     })
 }
 
+/**
+ * 取消收藏：apiForumCollect 是「切换」语义（已收藏→取消，未收藏→收藏），
+ * 这里只会在已收藏的条目上调，所以调用后必为取消；随后重新拉列表让顺序与计数保持准确。
+ */
 function remove(item) {
     apiForumCollect(item.id, () => {
         ElMessage.success('已取消收藏')
@@ -29,6 +40,7 @@ function remove(item) {
     }, message => ElMessage.warning(message))
 }
 
+/** 后端返回的是 ISO 时间串，这里按浏览器本地时区展示 */
 function formatTime(time) {
     return time ? new Date(time).toLocaleString() : ''
 }
@@ -50,9 +62,11 @@ onMounted(load)
                         @click="router.push(`/index/topic/${item.id}`)">
                 <div class="collect-main">
                     <div class="collect-title">
+                        <!-- 分类标签的颜色取自分类配置，见 TopicTag.vue -->
                         <topic-tag :type="item.type"/>
                         <span>{{ item.title }}</span>
                     </div>
+                    <!-- preview 是后端用 ContentPreview 抽的纯文本摘要（超长已截断） -->
                     <div v-if="item.preview" class="collect-preview">{{ item.preview }}</div>
                     <div class="collect-meta">
                         <span>{{ item.username }}</span>
@@ -60,6 +74,7 @@ onMounted(load)
                         <span>赞 {{ item.likeCount || 0 }} · 藏 {{ item.collectCount || 0 }}</span>
                     </div>
                 </div>
+                <!-- .stop 阻止冒泡到整卡的跳转 -->
                 <el-button link type="danger" :icon="Delete" @click.stop="remove(item)">取消收藏</el-button>
             </light-card>
             <div v-if="!list.length && !loading" class="empty">还没有收藏任何帖子</div>

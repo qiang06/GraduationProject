@@ -1,6 +1,15 @@
+<!--
+  用户端总体布局（壳组件）：顶栏（搜索 + 头像下拉）+ 左侧三级菜单 + 右侧 <router-view>。
+  1) 用户信息：进入本页就先拉 /api/user/info，同时用返回的 role 覆盖本地缓存
+     （syncRole），这样后台改过角色/封禁后，用户刷新一次页面入口与权限就对了（见 AGENTS.md 坑 15）。
+  2) 分类元数据：store.forum.types 全应用只拉一次，并在最前面插一个 id=0 的「全部」伪分类，
+     只有分类筛选栏用得到；发帖编辑器的下拉框会过滤掉 id=0（坑 13 附近说明）。
+  3) 只对 TopicList 开 keep-alive：四个分类页共用同一个实例（<component :is> 没有 :key），
+     所以切分类会保留列表与滚动位置；代价是富文本残留，TopicEditor 必须走 clearBody()（坑 34）。
+-->
 <script setup>
 import {apiAuthLogout, apiForumTypes, apiUserInfo} from '@/net/api'
-import {isRoleAdmin} from '@/net'
+import {isRoleAdmin, syncRole} from '@/net'
 import router from "@/router";
 import {useStore} from "@/store";
 import {ref, reactive} from 'vue'
@@ -22,6 +31,8 @@ const store = useStore()
 
 const loading = ref(true)
 apiUserInfo((data) => {
+    // 先把最新角色写回本地缓存，再触发渲染：下拉菜单里的「管理后台」读的就是缓存里的 role
+    syncRole(data.role)
     store.user = data
     loading.value = false
 })
@@ -38,26 +49,35 @@ if (!store.forum.types.length) {
 }
 
 function userLogout() {
+    // 后端把 JTI 写进 Redis 黑名单，成功后回登录页（token 由 net/index.js 的 logout 清理）
     apiAuthLogout(() => router.push("/"))
 }
 
+/** 跳「个人信息设置」（右侧内容区，不新开窗口） */
 function goUserSetting() {
     router.push('/index/user-setting')
 }
 
+/** 跳「我的收藏」 */
 function showCollects() {
     router.push('/index/collects')
 }
 
+/** 跳「消息列表」（站内通知，不是聊天） */
 function showMessages() {
     router.push('/index/notifications')
 }
 
+/**
+ * 搜索帖子标题：走路由 query（?keyword=），TopicList 监听 $route.query 后 resetList() 重新拉第一页。
+ * 故意不跳路由，这样分类筛选、搜索共用同一个列表实例。
+ */
 function searchTopics() {
     const text = searchInput.text.trim()
     router.push({ path: '/index', query: text ? { keyword: text } : {} })
 }
 
+// 顶栏搜索框状态；type 是历史遗留字段（jwt-1.0 的按类型搜索），当前只用 text
 const searchInput = reactive({
     type: "1",
     text: ""
@@ -97,6 +117,7 @@ const searchInput = reactive({
                                 我的收藏
                             </el-dropdown-item>
                             <el-dropdown-item v-if="isRoleAdmin()" @click="router.push('/admin')">
+                                <!-- 读的是本地缓存的 role（上面的 syncRole 会刷新它），不是再查一次后端 -->
                                 <el-icon>
                                     <operation/>
                                 </el-icon>
@@ -136,6 +157,7 @@ const searchInput = reactive({
                             :default-openeds="['1','2','3']"
                             router
                             style="height: calc(100vh - 55px);">
+                            <!-- index 值就是路由路径：el-menu 开了 router 模式，点菜单等于 router.push -->
                             <el-sub-menu index="1">
                                 <template #title>
                                     <el-icon>
@@ -249,11 +271,14 @@ const searchInput = reactive({
                     <el-scrollbar style="height: calc(100vh - 55px)">
                         <router-view v-slot="{ Component }">
                             <transition mode="out-in" name="el-fade-in-linear">
+                                <!-- include="TopicList" 是按组件 name 匹配的：只有它会被缓存，
+                                     四个分类路由共用同一实例，切回来保留筛选与滚动位置（见坑 34） -->
                                 <keep-alive include="TopicList">
                                     <component :is="Component" style="height: 100%"/>
                                 </keep-alive>
                             </transition>
                         </router-view>
+                        <!-- 回到顶部按钮：target 必须指到内层滚动容器，指窗口没用（外层是 100vh 固定高度） -->
                         <el-backtop target=".main-content-page .el-scrollbar__wrap" :right="20" :bottom="70"/>
                     </el-scrollbar>
                 </el-main>

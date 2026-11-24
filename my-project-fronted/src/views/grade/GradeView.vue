@@ -1,3 +1,18 @@
+<!--
+  成绩查询（/index/grade）—— 超星教务成绩，账号体系与论坛完全独立。
+
+  - 数据不经过论坛后端：走 src/net/grade.js → 本地 FastAPI 成绩服务 :8000（dev 下由 Vite 的 /grade 代理转发）。
+    会话是自签 UUID，存 sessionStorage.gradeSession + 请求头 X-Grade-Session，**故意不复用论坛 JWT**：
+    超星那边 401 只清成绩会话，绝不会顺手把用户从论坛踢出去。
+  - 登录要过超星滑块，由服务端 ddddocr 识别（成功率约六成），所以失败文案直接写「再点一次登录重试」；
+    readableError() 负责把 CAPTCHA_FAILED / CAPTCHA_UNAVAILABLE / SERVICE_DOWN 这些 error.code 翻成人话。
+  - 学期列表懒加载：先拿 /terms，用户点哪个学期才拉哪个（loadTerm），单学期结果服务端缓存 10 分钟；
+    超星挂掉时后端回落到本地快照，termData.offline === true，页面顶部显示离线提示。
+  - 概览卡的学分/绩点来自后端 summary，平均绩点是按学分加权自算的（超星返回的 avgPoint 实测恒为 0，不可信）。
+  - probeSaved / probeResumable 只是探测服务端有没有存上次凭据（GRADE_PERSIST_CREDENTIAL=1 时才有），
+    有就允许一键恢复登录、跳过滑块。
+  - 这是全项目最大的单文件组件之一（855 行），改之前先把 script 读完，别只改模板。
+-->
 <script setup>
 import {computed, nextTick, onMounted, onUnmounted, reactive, ref, watch} from 'vue'
 import {ElMessage} from 'element-plus'

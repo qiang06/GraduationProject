@@ -1,3 +1,16 @@
+<!--
+  在线阅读器（/read/:id）—— 独立全屏路由，不套 IndexView 的左侧菜单，路由守卫对 /read* 单独判登录态。
+
+  - 同一份组件按 resource.fileType 分两套渲染：
+      PDF  → pdfjs-dist，单页 canvas（renderPage），支持页码跳转、缩放、书签大纲（getOutline，
+             没有书签的 PDF —— 比如 Chrome「打印为 PDF」—— 按钮禁用并提示）；
+      EPUB → epubjs 的 renderTo（分页、字号缩放、navigation.toc 目录），进度用 locations 的位置数。
+  - 书文件流必须走 /api/campus/library/{id}/file（登录校验 + Range 分段），不能走 /images/**；
+    这里用 axios 直接拉 arrayBuffer，headers 里手动带 accessHeader()（见 AGENTS.md 坑 26）。
+  - 进度保存按 (uid,rid) upsert，翻页后防抖 1 秒（scheduleSave），离开页面时再补一次；
+    卸载时要 destroy 掉 rendition / pdf 文档，否则 epubjs 的 iframe 和省内存都留着。
+  - 键盘 ←/→ 翻页、全屏切换、窗口 resize 后重绘都在这一个组件里，改动时注意别打断正在进行的 renderTask。
+-->
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
 import {useRoute, useRouter} from 'vue-router'

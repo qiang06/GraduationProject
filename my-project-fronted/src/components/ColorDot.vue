@@ -1,11 +1,11 @@
+<!--
+  分类颜色圆点（ColorDot）—— 帖子列表 / 编辑器 / 分类管理里的色标。
+
+  颜色来自 db_topic_type.color，是人为维护的，不能假定一定合法：
+  缺失或格式不对时回落到主题主色 var(--el-color-primary)，避免出现空心点或黑点。
+-->
 <script setup>
 import {computed} from 'vue'
-
-/**
- * 分类颜色圆点。
- * 颜色来自分类表；缺失或格式非法时回落到主题主色，
- * 避免出现空心点或黑点（数据库里的 color 是人为维护的，不能假定一定合法）。
- */
 const props = defineProps({
     color: {type: String, default: ''},
     size: {type: Number, default: 10}

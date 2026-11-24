@@ -1,3 +1,15 @@
+<!--
+  资料设置（/index/user-setting）—— 左侧账号信息，右侧邮箱修改。
+
+  - 进来先 GET /api/user/details 回填表单；性别 `0` 男 / `1` 女；简介 textarea maxlength=200。
+  - 用户名 validateUsername 只做前端即时校验（非空 + 只能是中文/英文/数字，不含特殊字符，输入框 maxlength=10），
+    唯一性最终以后端 save-details 的结果为准。
+  - 邮箱修改是两步：先 apiAuthAskCode(email, 'modify') 拿验证码（后端 60 秒间隔、Redis 存 verify:email:*），
+    前端 coldTime 只是本地倒计时，刷新页面就没了，真正的限流在服务端。
+  - 头像走 el-upload 直传 /api/image/avatar，**不经过 axios 封装**：必须手动带 accessHeader()，
+    且 on-success 拿到的是原始 RestBean（判断 code === 200），不是封装后的 data。
+    限制硬编码在后端：JPG/PNG、≤100KB（见 AGENTS.md 坑 8）。
+-->
 <script setup>
 
 
@@ -82,7 +94,8 @@ function saveDetails() {
     baseFormRef.value.validate((isValid, invalidFields) => {
         if (isValid) {
             loading.base = true
-            apiUserSaveDetails(baseForm, () => {
+            // 后端 DetailsSaveVO.gender 是 int，这里统一转成数字再提交
+            apiUserSaveDetails({...baseForm, gender: Number(baseForm.gender)}, () => {
                 ElMessage.success('用户信息保存成功')
                 store.user.username = baseForm.username // 修正写法
                 desc.value = baseForm.desc
@@ -122,7 +135,7 @@ function saveDetails() {
 
 apiUserDetails(data => {
     baseForm.username = store.user.username
-    baseForm.gender = data.gender
+    baseForm.gender = Number(data.gender ?? 0)
     baseForm.phone = data.phone
     baseForm.wx = data.wx
     baseForm.qq = data.qq
@@ -202,8 +215,8 @@ function uploadSuccess(response) {
                     </el-form-item>
                     <el-form-item label="性别">
                         <el-radio-group v-model="baseForm.gender">
-                            <el-radio :value="`0`">男</el-radio>
-                            <el-radio :value="`1`">女</el-radio>
+                            <el-radio :value="0">男</el-radio>
+                            <el-radio :value="1">女</el-radio>
                         </el-radio-group>
                     </el-form-item>
                     <el-form-item label="手机号" prop="phone">

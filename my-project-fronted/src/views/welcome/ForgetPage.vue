@@ -1,3 +1,10 @@
+<!--
+  找回密码页：两步骤（el-steps 顶部指示）。
+  第 0 步：输入邮箱 + 验证码，POST /api/auth/reset-confirm（只校验验证码，不发密码）；
+  第 1 步：输入新密码，POST /api/auth/reset-password（邮箱 + 验证码 + 新密码一起提交）。
+  两个接口都要带验证码，所以 verify code 在两步之间靠 form 里的状态沿用，
+  刷新页面就回到第 0 步 —— 这是有意的，避免验证码状态停留在内存里被复用。
+-->
 <template>
     <div>
         <div style="margin: 30px 20px">
@@ -6,6 +13,7 @@
                 <el-step title="重新设定密码"/>
             </el-steps>
         </div>
+        <!-- 第 0 步：验证邮箱 -->
         <transition mode="out-in" name="el-fade-in-linear">
             <div v-if="active === 0" style="text-align: center;margin: 0 20px;height: 100%">
                 <div style="margin-top: 80px">
@@ -50,6 +58,7 @@
                 </div>
             </div>
         </transition>
+        <!-- 第 1 步：设定新密码 -->
         <transition mode="out-in" name="el-fade-in-linear">
             <div v-if="active === 1" style="text-align: center;margin: 0 20px;height: 100%">
                 <div style="margin-top: 80px">
@@ -94,8 +103,10 @@ import {apiAuthAskCode, apiAuthResetConfirm, apiAuthResetPassword} from "@/net/a
 import {ElMessage} from "element-plus";
 import router from "@/router";
 
+// 当前步骤：0 = 验证邮箱，1 = 重设密码（同时驱动 el-steps 的高亮）
 const active = ref(0)
 
+// 邮箱/验证码用完后不清空：第 1 步的 reset-password 还要带它们
 const form = reactive({
     email: '',
     code: '',
@@ -139,6 +150,7 @@ const onValidate = (prop, isValid) => {
         isEmailValid.value = isValid
 }
 
+/** 发送找回密码验证码（type=reset）；这里把失败回调放在第 4 参数，成功回调第 3 个 */
 const validateEmail = () => {
     coldTime.value = 60
     apiAuthAskCode(form.email, 'reset', () => {
@@ -155,6 +167,7 @@ const validateEmail = () => {
     })
 }
 
+/** 第 0 步提交：验证码正确才推进到第 1 步（错误提示由 api 层统一 toast） */
 const confirmReset = () => {
     formRef.value.validate((isValid) => {
         if (isValid) {
@@ -166,6 +179,7 @@ const confirmReset = () => {
     })
 }
 
+/** 第 1 步提交：成功即回登录页，旧 token 不保留（用户需重新登录） */
 const doReset = () => {
     formRef.value.validate((isValid) => {
         if (isValid) {

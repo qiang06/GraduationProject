@@ -1,3 +1,16 @@
+/**
+ * 论坛网络层基座（src/net/index.js）。
+ *
+ * 只放页面和 net/api/* 都要用的东西：
+ *   - takeAccessToken / accessHeader：token 存在 localStorage（勾了「记住我」）或 sessionStorage，
+ *     每个请求都要手动带 Authorization 头（el-upload 这类不走封装的请求也一样）；
+ *   - post / get：薄封装 axios，成功回调拿到的已经是 RestBean.data，失败统一弹 toast；
+ *   - login / logout / unauthorized：token 生命周期；
+ *   - isRoleAdmin / syncRole：管理端入口判断（role 以 /api/user/info 为准，见 AGENTS.md 坑 15）。
+ *
+ * 后端约定：所有接口都返回 {code, data, message}，只有 code === 200 才走成功分支；
+ * code === 401 时直接清 token 跳登录页，不向页面抛错。
+ */
 import axios from "axios";
 import {ElMessage} from "element-plus";
 import router from "@/router";
@@ -52,6 +65,30 @@ function storeAccessToken(remember, token, expire, role){
         localStorage.setItem(authItemName, str)
     else
         sessionStorage.setItem(authItemName, str)
+}
+
+/**
+ * 用服务端返回的最新角色覆盖本地缓存里的 role。
+ *
+ * JWT 里的 authorities 是登录那一刻的，前端又只在登录时存 role，
+ * 于是管理员在后台把某人改成管理员后，那个人不重新登录就永远看不到「管理后台」入口。
+ * 后端已经按数据库里的角色鉴权（JwtAuthorizeFilter），这里只要把本地 role 同步过去，
+ * 用户刷新一下页面入口就出来了。
+ */
+function syncRole(role) {
+    if (!role) return
+    const storage = localStorage.getItem(authItemName) ? localStorage
+        : (sessionStorage.getItem(authItemName) ? sessionStorage : null)
+    if (!storage) return
+    try {
+        const authObj = JSON.parse(storage.getItem(authItemName))
+        if (authObj && authObj.role !== role) {
+            authObj.role = role
+            storage.setItem(authItemName, JSON.stringify(authObj))
+        }
+    } catch (e) {
+        // 本地缓存损坏不影响使用，下次登录会重写
+    }
 }
 
 function deleteAccessToken(redirect = false) {
@@ -131,4 +168,4 @@ function isRoleAdmin() {
     }
 }
 
-export { post, get, login, logout, unauthorized, isRoleAdmin, accessHeader}
+export { post, get, login, logout, unauthorized, isRoleAdmin, syncRole, accessHeader}

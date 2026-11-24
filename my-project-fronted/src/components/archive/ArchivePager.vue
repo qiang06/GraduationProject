@@ -1,10 +1,12 @@
+<!--
+  ArchivePager —— `‹ 01 / 02 ›`，两位数补零的等宽页码。
+
+  只有上一页/下一页，没有页码方块：档案册在纸上是「翻页」而不是「跳页」，
+  加一排数字方块立刻会变回后台表格的样子（也正好省掉 el-pagination 的 80KB）。
+  组件自身不持有页码：page/totalPages 由父组件传入，点箭头只 emit('change', 目标页)，
+  到首页/末页时箭头置为 disabled（不是隐藏）。
+-->
 <script setup>
-/**
- * ArchivePager —— `‹ 01 / 02 ›`，两位数补零的等宽页码。
- *
- * 只有上一页/下一页，没有页码方块：档案册在纸上是「翻页」而不是「跳页」，
- * 加一排数字方块立刻会变回后台表格的样子（也正好省掉 el-pagination 的 80KB）。
- */
 import {computed} from 'vue'
 
 const props = defineProps({

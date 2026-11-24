@@ -1,12 +1,13 @@
+<!--
+  ArchiveBookRow —— 一行书目：WK 编号 | 标题 + 元信息 | 行尾箭头。
+
+  三种行尾（和样张 01 一致）：
+    →  有站内文件（PDF / EPUB），点进去是阅读器入口（详情页）
+    ↗  只有外部链接
+    ·  两样都没有 —— 整行降到 45% 透明度，但还是可点，进去看简介
+  WK 编号与元信息文案统一由 utils/archive 的 archiveFileCode / archiveFileLine 生成，别在这里拼字符串。
+-->
 <script setup>
-/**
- * ArchiveBookRow —— 一行书目：WK 编号 | 标题 + 元信息 | 行尾箭头。
- *
- * 三种行尾（和样张 01 一致）：
- *   →  有站内文件（PDF / EPUB），点进去是阅读器入口（详情页）
- *   ↗  只有外部链接
- *   ·  两样都没有 —— 整行降到 45% 透明度，但还是可点，进去看简介
- */
 import {computed} from 'vue'
 import ArchiveCode from './ArchiveCode.vue'
 import {archiveFileCode, archiveFileLine} from '@/utils/archive'

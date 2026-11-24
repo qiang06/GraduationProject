@@ -1,3 +1,9 @@
+<!--
+  教务通知详情（/index/notices/:id）。
+  正文是管理员用 RichTextEditor 编辑、后端 ContentSanitizer 白名单过滤后的 HTML，
+  所以可以放心用 v-html 渲染（script / onerror / javascript: 都已被剥掉）。
+  加载失败（通知被删/不存在）时弹提示并退回列表，不留一个空白页。
+-->
 <script setup>
 import {onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
@@ -11,6 +17,10 @@ const router = useRouter()
 const notice = ref(null)
 const loading = ref(true)
 
+/**
+ * 按路由参数 id 拉详情。
+ * loading 初值就是 true：模板里 v-loading 靠它，避免首帧闪出「通知不存在」的空态。
+ */
 function load() {
     loading.value = true
     apiCampusNoticeDetail(route.params.id, data => {
@@ -23,6 +33,7 @@ function load() {
     })
 }
 
+/** 格式化成「YYYY-MM-DD HH:mm」（与列表页保持一致） */
 function formatTime(time) {
     if (!time) return ''
     const d = new Date(time)
@@ -51,8 +62,10 @@ onMounted(load)
                 <span>{{ formatTime(notice.publishTime) }}</span>
             </div>
             <el-divider/>
+            <!-- content 已过 jsoup 白名单，可直接渲染；样式在下方 :deep 里统一排版 -->
             <div class="notice-content" v-html="notice.content"></div>
         </light-card>
+        <!-- 加载完成但没有数据：提示已删除（正常情况下会自动跳回列表） -->
         <div v-else-if="!loading" class="empty">通知不存在或已被删除</div>
     </div>
 </template>

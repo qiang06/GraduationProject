@@ -1,12 +1,14 @@
-import axios from 'axios'
-import { ElMessage } from 'element-plus'
-
 /**
  * 成绩查询服务的专用网络层。
  *
  * 刻意与 @/net 分开：@/net 绑定论坛 JWT，且收到 401 会自动登出论坛。
  * 超星会话过期属于另一个系统的凭据问题，不应该把用户踢出论坛。
+ * 所以这里用独立的 axios 实例（baseURL 走 Vite 的 /grade 代理到 :8000）+
+ * sessionStorage.gradeSession + 请求头 X-Grade-Session。
  */
+import axios from 'axios'
+import { ElMessage } from 'element-plus'
+
 const SESSION_KEY = 'gradeSession'
 
 const client = axios.create({

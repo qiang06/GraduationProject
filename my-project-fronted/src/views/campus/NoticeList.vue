@@ -1,3 +1,9 @@
+<!--
+  教务通知列表（/index/notices）。
+  数据由管理员在 /admin/campus 维护（学校没有开放教务接口，见 AGENTS.md 坑 23），
+  列表返回的是「标题 + 纯文本摘要」，正文只有详情页才拉。
+  置顶由后端排序保证（top=1 优先，其次按发布时间倒序），前端只负责画个「置顶」标签。
+-->
 <script setup>
 import {onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
@@ -6,6 +12,7 @@ import {ElMessage} from 'element-plus'
 import {apiCampusNotices} from '@/net/api'
 
 const router = useRouter()
+// 分类是固定枚举（后端 db_notice.category 存的是字符串），「全部」表示不传 category 参数
 const categories = ['全部', '教务', '考试', '选课', '其他']
 const activeCategory = ref('全部')
 const keyword = ref('')
@@ -15,6 +22,11 @@ const page = ref(1)
 const total = ref(0)
 const pageSize = 10
 
+/**
+ * 加载某一页通知。
+ * 分页参数按字符串发送：后端 request VO 用 @Pattern 校验数字串，
+ * 传 number 时 axios 会正常序列化，但和校验规则对不上时容易互相踩坑，统一用 String。
+ */
 function load(target = 1) {
     loading.value = true
     page.value = target
@@ -31,15 +43,18 @@ function load(target = 1) {
     })
 }
 
+/** 切换分类：重置到第 1 页，否则会出现「第 3 页没有数据」的空白 */
 function selectCategory(category) {
     activeCategory.value = category
     load(1)
 }
 
+/** 搜索（回车或点按钮）：同样回到第 1 页 */
 function search() {
     load(1)
 }
 
+/** 统一格式化成「YYYY-MM-DD HH:mm」；后端 datetime 直接序列化成 ISO 串，交给浏览器解析 */
 function formatTime(time) {
     if (!time) return ''
     const d = new Date(time)
@@ -65,6 +80,7 @@ onMounted(() => load(1))
             </el-input>
         </div>
 
+        <!-- 分类 chips：纯前端筛选，点击即重新请求（不换路由） -->
         <div class="category-row">
             <div v-for="category in categories" :key="category" class="category-chip"
                  :class="{active: activeCategory === category}" @click="selectCategory(category)">
@@ -79,10 +95,12 @@ onMounted(() => load(1))
             <light-card v-for="notice in notices" :key="notice.id" class="notice-card"
                         @click="router.push('/index/notices/' + notice.id)">
                 <div class="notice-top">
+                    <!-- top===1 才显示「置顶」；category 由管理员填写 -->
                     <el-tag v-if="notice.top === 1" type="danger" size="small">置顶</el-tag>
                     <el-tag size="small" effect="plain">{{ notice.category }}</el-tag>
                     <span class="notice-title">{{ notice.title }}</span>
                 </div>
+                <!-- summary 是后端抽的正文纯文本摘要，不含 HTML -->
                 <div class="notice-summary">{{ notice.summary }}</div>
                 <div class="notice-meta">
                     <span>{{ notice.publisher }}</span>
@@ -91,6 +109,7 @@ onMounted(() => load(1))
             </light-card>
         </div>
 
+        <!-- 只有一页时不显示分页条 -->
         <div v-if="total > pageSize" class="pager">
             <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total"
                            layout="prev, pager, next" background @current-change="load"/>

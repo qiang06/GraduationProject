@@ -1,10 +1,11 @@
+<!--
+  ArchiveIcon —— 档案册的线稿图标，统一 24×24 viewBox、1.72 描边、圆头圆角。
+
+  不引 iconfont / Element Plus 图标：档案风格要求「1.5px 细线 + 无填充」，
+  el-icon 的图标语义偏后台管理，线宽也偏粗。这里只保留图书馆用得到的十几个，
+  name 找不到时渲染空 svg（不报错），新增图标只需往 PATHS 里加一条 path 数组。
+-->
 <script setup>
-/**
- * ArchiveIcon —— 线稿图标，统一 24×24 viewBox、1.72 描边、圆头圆角。
- *
- * 不引 iconfont / Element Plus 图标：档案风格要求「1.5px 细线 + 无填充」，
- * el-icon 的图标语义偏后台管理，线宽也偏粗。这里只保留图书馆用得到的十几个。
- */
 import {computed} from 'vue'
 
 const props = defineProps({

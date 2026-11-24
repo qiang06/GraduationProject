@@ -1,12 +1,25 @@
+<!--
+  发帖 / 编辑帖子抽屉（TopicEditor）—— 帖子广场与三个分类页共用同一个实例（IndexView 的 <component :is> 没有 :key）。
+
+  - 打开时由 props.show 的 watcher 重置表单，正文清空统一走 clearBody()：
+    只把 editor.text 置空没用，@vueup/vue-quill 的 content watcher 对空值直接 return，
+    Quill 文档里上一次的正文还在 —— 必须再调 getQuill().setText('')（见 AGENTS.md 坑 34）。
+  - 类型下拉必须过滤 id > 0：store 里的第一个「全部」是 id=0 的伪分类，不是可发布类型。
+  - extraFields 按分类的 EXTRA_KEYS 动态生成（失物招领 item/place/happenedAt/contact、
+    校园活动 startAt/endAt/place/organizer，表白墙无额外字段），后端只接受白名单键，新增字段两边都要改（坑 12）。
+  - 图片（工具栏按钮 / 粘贴 / 拖拽）统一走 utils/quillSetup.js 的 createImageUploader()，
+    不要再给 toolbar.handlers 写 image，也不要装 Quill 1 时代的 ImageExtend（坑 35）。
+  - 两个长度管的是不同东西：字数计数条（plainTextLength/contentLength）只是给人看的，
+    真正拦截的是 submitTopic() 里对 quill.root.innerHTML.length 的检查 —— 后端校验的也是 HTML 字符数，
+    按纯文本长度判断会漏挡格式多/图片多的帖子，用户只会看到一句「请求参数有误」。
+-->
 <script setup>
 import {Check, Document} from "@element-plus/icons-vue";
 import {computed, reactive, ref, onMounted, watch} from "vue";
 import {QuillEditor} from "@vueup/vue-quill";
 import "@vueup/vue-quill/dist/vue-quill.snow.css";
 import {ElMessage} from "element-plus";
-import axios from "axios";
-import {QuillWatch} from "@/utils/quillSetup";
-import {accessHeader} from "@/net";
+import {createImageUploader} from "@/utils/quillSetup";
 import {apiForumTypes} from "@/net/api";
 import {useStore} from "@/store";
 import ColorDot from "@/components/ColorDot.vue";
@@ -77,17 +90,40 @@ function applyDefaultType() {
     if (target) editor.type = target
 }
 
+/**
+ * 清空富文本编辑区。
+ *
+ * 只把 editor.text 置空是不够的：vue-quill 的 content watcher 第一句就是
+ * `if (!quill || !newContent || internalModelEquals(newContent)) return`，
+ * 空字符串会直接 return，Quill 里上一次的正文留在原地。
+ * 于是「在帖子广场写一半/发完，换到失物招领再点发帖」还能看到旧内容。
+ * 必须直接调用 Quill 的 API（setText 会同时更新内部 delta 与 DOM，并回传 v-model）。
+ */
+function clearBody() {
+    editor.text = ''
+    try {
+        refEditor.value?.getQuill().setText('')
+    } catch (e) {
+        // 抽屉第一次打开、编辑器还没 ready：此时没有旧内容需要清
+    }
+}
+
 watch(() => props.show, (val) => {
-    if (val && props.editTopic) {
+    if (!val) return
+    if (props.editTopic) {
         editor.type = resolveType(props.editTopic.type)
         editor.title = props.editTopic.title || ''
-        editor.text = props.editTopic.content || ''
         editor.extra = {...(props.editTopic.extra || {})}
-    } else if (val && !props.editTopic) {
+        if (props.editTopic.content) {
+            editor.text = props.editTopic.content
+        } else {
+            clearBody()
+        }
+    } else {
         editor.type = null
         editor.title = ''
-        editor.text = ''
         editor.extra = {}
+        clearBody()
         applyDefaultType()
     }
 })
@@ -154,6 +190,8 @@ watch(() => editor.text, syncCounts, {immediate: true})
 
 const editorOption = {
     modules: {
+        // 不再自定义 handlers.image：Quill 2 的工具栏（snow 主题）默认实现就是
+        // 弹文件选择框 → 交给 uploader 模块上传，和粘贴/拖拽走同一条路径
         toolbar: {
             container: [
                 "bold", "italic", "underline", "strike","clean",
@@ -163,43 +201,15 @@ const editorOption = {
                 {list: "ordered"}, {list: "bullet"}, {align: []},
                 "blockquote", "code-block", "link", "image",
                 { indent: '-1' }, { indent: '+1' }
-            ],
-            handlers: {
-                'image': function () {
-                    QuillWatch.emit(this.quill.id)
-                }
-            }
+            ]
         },
         imageResize: {
             modules: [ 'Resize', 'DisplaySize' ]
         },
-        ImageExtend: {
-            action:  axios.defaults.baseURL + '/api/image/cache',
-            name: 'file',
-            size: 5,
-            loading: true,
-            accept: 'image/png, image/jpeg, image/gif, image/webp',
-            response: (resp) => {
-                const data = typeof resp === 'string' ? JSON.parse(resp) : resp
-                if (data && data.data) {
-                    return axios.defaults.baseURL + '/images' + data.data
-                }
-                return null
-            },
-            methods: 'POST',
-            headers: xhr => {
-                xhr.setRequestHeader('Authorization', accessHeader().Authorization);
-            },
-            start: () => editor.uploading = true,
-            success: () => {
-                ElMessage.success('图片上传成功!')
-                editor.uploading = false
-            },
-            error: () => {
-                ElMessage.warning('图片上传失败，请联系管理员!')
-                editor.uploading = false
-            }
-        }
+        uploader: createImageUploader({
+            onStart: () => editor.uploading = true,
+            onEnd: () => editor.uploading = false
+        })
     }
 }
 

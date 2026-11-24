@@ -1,5 +1,13 @@
+<!--
+  账号安全 / 隐私设置（/index/privacy-setting）。上下两张卡片：
+  1) 隐私设置：5 个布尔开关，勾选 = 对他人公开。改动即时保存（每次只提交一项），
+     后端 POST /api/user/save-privacy {type, status}；被隐藏的字段在别人看到的
+     作者信息里返回 null，前端统一显示「已隐藏或未填写」。
+  2) 修改密码：POST /api/user/change-password，需要当前密码 + 两次新密码。
+  ！注意勾选框绑定的是「公开」语义，而 db_account_privacy 里存的是同名字段，
+    Service 侧按「false = 隐藏」处理，两边含义一致，改字段名时要一起改。
+-->
 <script setup>
-
 import Card from "@/components/Card.vue";
 import {Setting, Switch, Lock} from "@element-plus/icons-vue";
 import {reactive, ref} from "vue";
@@ -11,6 +19,7 @@ const form = reactive({
     new_password: '',
     new_password_repeat: ''
 })
+// 两次新密码一致性校验（旧密码是否正确只能由后端判断）
 const validatePassword = (rule, value, callback) => {
     if (value === '') {
         callback(new Error('请再次输入密码'))
@@ -35,8 +44,10 @@ const rules = {
 }
 const formRef = ref()
 const valid = ref(false)
+// 表单整体是否合法（Element Plus 的 @validate 每次只报一个字段，这里取最后一次结果）
 const onValidate = (prop, isValid) => valid.value = isValid
 
+/** 修改密码：成功后清空表单，避免明文密码留在输入框里 */
 function resetPassword() {
     formRef.value.validate(valid => {
         if (valid) {
@@ -48,6 +59,7 @@ function resetPassword() {
     })
 }
 
+// 保存中的遮罩开关；初始为 true —— 首次读取隐私设置返回前先盖住，避免闪一下全 false 的状态
 const saving = ref(true)
 const privacy = reactive({
     phone: false,
@@ -56,6 +68,7 @@ const privacy = reactive({
     email: false,
     gender: false
 })
+// 组件 setup 期间就发请求（不放在 onMounted 里），Open 即开始加载，少一帧空白
 apiUserPrivacy(data => {
     privacy.phone = data.phone
     privacy.email = data.email
@@ -65,6 +78,11 @@ apiUserPrivacy(data => {
     saving.value = false
 })
 
+/**
+ * 单项隐私保存：勾选框一改就提交（没有「保存」按钮）。
+ * type ∈ phone|email|wx|qq|gender，status 是勾选后的新值；
+ * 后端对未知 type / 缺失 type 返回 400，不会静默忽略。
+ */
 function savePrivacy(type, status) {
     saving.value = true
     apiUserSavePrivacy({
@@ -83,6 +101,7 @@ function savePrivacy(type, status) {
             <card v-loading="saving" :icon="Setting"
                   desc="在这里设置哪些内容可以被其他人看到，请各位小伙伴注重自己的隐私"
                   title="隐私设置">
+                <!-- 每项 @change 立刻调 savePrivacy，参数是该字段名 + 勾选后的值 -->
                 <div class="checkbox-list">
                     <el-checkbox v-model="privacy.phone"
                                  @change="savePrivacy('phone', privacy.phone)">公开展示我的手机号

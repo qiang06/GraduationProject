@@ -1,10 +1,12 @@
+<!--
+  图书馆 · 资源详情（/index/library/:id，档案册风格）
+
+  结构：书封 + 编号/标题/元信息/简介/进度/操作 —— 第二行两栏「阅读说明 / 文件规格」。
+  视觉规则见 docs/library-redesign/01-设计规范.md；这里只保留原页面的数据与跳转逻辑。
+  只有 fileUrl 存在时才出现「在线阅读 / 继续阅读」（进 /read/:id 全屏阅读器），progress 来自后端
+  按 (uid,rid) 存的阅读进度；封面走 /images/**，文件流不经过这里。
+-->
 <script setup>
-/**
- * 图书馆 · 资源详情（档案册风格）
- *
- * 结构：书封 + 编号/标题/元信息/简介/进度/操作 —— 第二行两栏「阅读说明 / 文件规格」。
- * 视觉规则见 docs/library-redesign/01-设计规范.md；这里只保留原页面的数据与跳转逻辑。
- */
 import {computed, onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import axios from 'axios'

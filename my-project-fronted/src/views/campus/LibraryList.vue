@@ -1,3 +1,12 @@
+<!--
+  在线图书馆书单页（校园服务 → 在线图书馆）。
+  - 列表走 GET /api/campus/library，支持分类（category）+ 关键词（keyword）+ 分页（page/size=12），
+    分类「全部」表示不传 category（和论坛的伪分类不同，这里只是本页的本地状态）。
+  - 顶部「继续阅读」来自 GET /api/campus/library/continue-reading，只取最近一本，没有记录时后端返回 data:null。
+    进度只在 LibraryService.list 里给「最近阅读」那一本带出来，所以这里按 id 匹配，其余书目没有进度（不额外请求）。
+  - 视觉走 Archive 系列组件（ArchivePageHead / ArchiveBookRow / ArchivePager…），不是 Element Plus 表格。
+  图书馆不做借阅（无库存/借还/收藏），详见 AGENTS.md 坑 25。
+-->
 <script setup>
 import {computed, onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
@@ -11,11 +20,12 @@ import ArchiveBookRow from '@/components/archive/ArchiveBookRow.vue'
 import ArchivePager from '@/components/archive/ArchivePager.vue'
 
 const router = useRouter()
+// 固定分类（后端 category 就是这几个字符串，不建分类表）
 const categories = ['全部', '专业', '文学', '考试', '其他']
 const activeCategory = ref('全部')
 const keyword = ref('')
 const resources = ref([])
-const recent = ref(null)
+const recent = ref(null)      // 「继续阅读」那一本（含 progress）
 const loading = ref(false)
 const page = ref(1)
 const total = ref(0)
@@ -29,6 +39,10 @@ const sectionSub = computed(() => `共 ${total.value} 种 · 按最近更新排�
 const progressId = computed(() => recent.value?.id ?? null)
 const progressOf = (id) => (id === progressId.value ? recent.value.progress : null)
 
+/**
+ * 拉取书单。target 是目标页码（切分类/搜索时传 1，翻页时传 ArchivePager 给的值）。
+ * 「全部」不传 category；关键词做 trim 后再传，空串不传（避免后端按空串匹配）。
+ */
 function load(target = 1) {
     loading.value = true
     page.value = target
@@ -40,27 +54,32 @@ function load(target = 1) {
         total.value = Number(data.total || 0)
         loading.value = false
     }, message => {
+        // 失败也要把 loading 关掉，否则骨架屏会一直挂着
         loading.value = false
         ElMessage.warning(message)
     })
 }
 
+/** 切分类：点当前分类不重复请求 */
 function selectCategory(category) {
     if (activeCategory.value === category) return
     activeCategory.value = category
     load(1)
 }
 
+/** 搜索：回到第一页（后端按标题/作者模糊匹配） */
 function search() {
     load(1)
 }
 
+/** 取「继续阅读」：失败静默忽略，这一块只是锦上添花，不该挡住书单 */
 function loadRecent() {
     apiCampusLibraryContinue(data => {
         recent.value = data || null
     }, () => {})
 }
 
+/** 打开详情页：/index/library/:id，站内阅读入口在详情页里 */
 function openDetail(item) {
     router.push('/index/library/' + item.id)
 }
@@ -116,6 +135,7 @@ onMounted(() => {
             </div>
 
             <archive-pager v-if="totalPages > 1" :page="page" :total-pages="totalPages" @change="load"/>
+            <!-- 到底提示：只在有数据且已在最后一页时出现，避免空列表也说「已经到底了」 -->
             <div v-if="!loading && resources.length && page >= totalPages" class="arc-end">已经到底了</div>
         </div>
     </div>

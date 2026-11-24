@@ -1,3 +1,18 @@
+<!--
+  帖子详情（/index/topic/:id）—— 正文 + 作者面板 + 互动 + 多级评论。
+
+  - 正文用 renderedContent 渲染：deltaToHtml() 兼容 jwt-1.0 时期遗留的 Quill Delta JSON（{"ops":[...]}），
+    新帖子存的已经是 sanitize 后的 HTML，两种情况都能显示。
+  - 作者面板的邮箱/微信/QQ/手机由后端按 db_account_privacy 过滤，被隐藏的字段是 null，
+    统一显示 HIDDEN_TEXT（「已隐藏或未填写」），不要显示成空白。
+  - 评论计数两个都要用对：commentTotal 是含所有层级回复的总数（标题「评论 (x)」），
+    commentRootTotal 是顶层评论数（分页用）。comments 只是当前页的顶层评论，children 挂在 replies 里。
+  - 标题滚出视口后右上角出现吸顶 banner：.banner-slot 用 position: sticky + height: 0 占位，
+    再用 IntersectionObserver 监听标题元素，避免 banner 出现/消失时把正文顶动。
+  - locked === 1 时作者也不能编辑/评论（模板里判 locked !== 1）；失物招领帖的「已找回」按钮只在 isLost() 且未解决时出现。
+  - isOwner() 用 store.user.id === topic.uid 判断：匿名帖的后端只对非作者把 uid 置空（见 AGENTS.md 坑 13），
+    作者本人拿到的仍是自己的 uid，所以照样能看到编辑/删除按钮。
+-->
 <script setup>
 import LightCard from "@/components/LightCard.vue";
 import TopicEditor from "@/components/TopicEditor.vue";
