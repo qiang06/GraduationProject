@@ -24,6 +24,10 @@ class ValidationMessageTests {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
     private final ValidationController controller = new ValidationController();
 
+    /**
+     * 走一遍真实的失败链路：{@code jakarta} 校验 → 手工装成 Spring 的 {@code MethodArgumentNotValidException}
+     * → 交给 {@code ValidationController.handleBodyValidation} 生成提示语，返回最终的 {@code message}。
+     */
     private String messageFor(Object target, String objectName) {
         Set<ConstraintViolation<Object>> violations = validator.validate(target);
         assertFalse(violations.isEmpty(), "该用例应当产生校验失败");
@@ -44,6 +48,7 @@ class ValidationMessageTests {
         return bean.message();
     }
 
+    /** 超长正文的提示要给出「上限 / 当前长度 / 还需删多少」，这是 {@code @Size} 默认文案给不出的 */
     @Test
     void oversizedContentReportsFieldLimitAndHowMuchToCut() {
         CreateTopicVO vo = new CreateTopicVO();
@@ -60,6 +65,7 @@ class ValidationMessageTests {
         assertTrue(message.contains("删减约 1"), "应告诉用户删多少: " + message);
     }
 
+    /** 提示语要用中文字段名（「标题」），而不是 Java 属性名 {@code title} */
     @Test
     void blankTitleIsReportedByFieldName() {
         CreateTopicVO vo = new CreateTopicVO();
@@ -72,6 +78,7 @@ class ValidationMessageTests {
         assertTrue(message.contains("标题"), message);
     }
 
+    /** 缺必填项时不能退化成全局的「请求参数有误」，否则用户不知道该改哪个框 */
     @Test
     void missingTypeIsReportedNotAsGenericError() {
         CreateTopicVO vo = new CreateTopicVO();
