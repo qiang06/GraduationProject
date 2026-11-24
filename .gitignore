@@ -19,3 +19,23 @@ _piptest/
 
 # 系统文件
 .DS_Store
+
+# 学校材料（含学号/姓名，只在本地留存，不进公开仓库）
+*.doc
+*.docx
+
+# 数据库备份（test.sql 才是可重建的种子；备份只有当时那台机器有意义）
+docs/backup/
+
+# 成绩服务运行期产物
+grade-service/.venv/
+grade-service/.credentials/
+grade-service/snapshots/
+__pycache__/
+*.pyc
+
+# 日志与临时文件
+*.log
+*.pid
+*.bak
+*.swp
