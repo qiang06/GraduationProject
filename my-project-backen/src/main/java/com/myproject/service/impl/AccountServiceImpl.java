@@ -30,6 +30,19 @@ import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * 账号服务实现：登录用户加载、邮箱验证码注册/重置密码、资料与密码修改、管理端用户管理。
+ * <p>
+ * 几个约定：
+ * <ul>
+ *   <li>账号可用<b>用户名或邮箱</b>登录，{@code loadUserByUsername} 内部转 {@code findAccountByNameOrEmail}；</li>
+ *   <li>返回 {@code String} 的方法都是「null 表示成功，非 null 是给前端的错误提示」；</li>
+ *   <li>验证码存 Redis（{@code verify:email:data:}），发信走 RabbitMQ 异步，冷却时间由
+ *       {@code spring.web.verify.mail-limit}（{@link #verifyLimit}）控制；</li>
+ *   <li>禁言/封禁的即时拦截不在本类：登录时由认证流程拒绝，已登录会话由
+ *       {@code JwtAuthorizeFilter} 每个请求按库里 {@code role/banned} 重建权限（AGENTS.md 坑 15、19）。</li>
+ * </ul>
+ */
 @Service
 public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> implements AccountService {
 

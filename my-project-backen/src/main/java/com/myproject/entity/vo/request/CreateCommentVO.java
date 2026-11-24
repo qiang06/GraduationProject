@@ -6,8 +6,15 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import org.hibernate.validator.constraints.Length;
 
+/**
+ * 发表评论/回复的请求体。
+ *
+ * <p>{@code quote} 为 null 时是顶层评论，非 null 时是回复；服务端据此算顶层 {@code root_id}
+ * 并检查层级（最多 10 层，见坑 4）。
+ */
 @Data
 public class CreateCommentVO {
+    /** 所属帖子 id */
     @NotNull
     @Min(1)
     Integer tid;

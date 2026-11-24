@@ -13,6 +13,16 @@ import com.myproject.entity.vo.response.TopicTopVO;
 
 import java.util.List;
 
+/**
+ * 帖子读写服务（论坛主模块）。
+ * <p>
+ * 与 {@link TopicService} 的分工：{@code TopicService} 只管分类表 {@code db_topic_type}；
+ * 本接口管帖子正文——发布、列表/详情、编辑删除、收藏、置顶，以及管理端的筛选、屏蔽/锁定/置顶
+ * 与分类维护。
+ * <p>
+ * 业务规则（匿名、{@code extra} 白名单、锁帖、频率限制、预览缓存）都在
+ * {@link com.myproject.service.impl.TopicPostServiceImpl} 里，接口只定义契约。
+ */
 public interface TopicPostService extends IService<Topic> {
 
     String createTopic(int uid, CreateTopicVO vo);

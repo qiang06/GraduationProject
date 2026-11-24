@@ -5,6 +5,7 @@ import com.myproject.entity.vo.request.CreateCommentVO;
 import com.myproject.entity.vo.request.CreateTopicVO;
 import com.myproject.entity.vo.request.UpdateTopicVO;
 import com.myproject.entity.vo.response.CityVO;
+import com.myproject.entity.vo.response.AnnouncementVO;
 import com.myproject.entity.vo.response.CommentPageVO;
 import com.myproject.entity.vo.response.CommentVO;
 import com.myproject.entity.vo.response.PageVO;
@@ -14,6 +15,7 @@ import com.myproject.entity.vo.response.TopicTopVO;
 import com.myproject.entity.vo.response.TopicTypeVO;
 import com.myproject.entity.vo.response.WeatherVO;
 import com.myproject.service.CommentService;
+import com.myproject.service.AnnouncementService;
 import com.myproject.service.TopicPostService;
 import com.myproject.service.TopicService;
 import com.myproject.service.WeatherService;
@@ -38,6 +40,16 @@ import org.springframework.validation.annotation.Validated;
 import java.util.*;
 
 
+/**
+ * 论坛前台接口入口（{@code /api/forum}），需要登录。
+ * <p>
+ * 聚合五块内容：论坛公告、天气（和风 API + Redis 缓存 1 小时）、分类、帖子（列表/详情/发帖/编辑/
+ * 收藏/置顶/状态）与评论。Controller 只负责取参、把 {@code request.getAttribute(Const.ATTR_USER_ID)}
+ * 里的 uid 传给 Service，并把 Service 返回的错误字符串转成 {@link com.myproject.entity.RestBean}；
+ * 「只有作者能改/删」「管理员例外」等判断都在各自的 Service 里。
+ * <p>
+ * 天气相关接口的缓存与 GZIP 解压在 {@code WeatherServiceImpl}，城市检索返回最多 10 条（AGENTS.md 坑 7）。
+ */
 @Validated
 @RestController
 @RequestMapping("/api/forum")
@@ -56,7 +68,19 @@ public class ForumController {
 	CommentService commentService;
 
 	@Resource
+	AnnouncementService announcementService;
+
+	@Resource
 	ControllerUtils utils;
+	
+	
+	/**
+	 * 论坛公告：帖子广场右上角卡片展示，内容由管理员在后台维护
+	 */
+	@GetMapping("/announcement")
+	public RestBean<AnnouncementVO> announcement(){
+		return RestBean.success(announcementService.current());
+	}
 	
 	
 	@GetMapping("/weather")

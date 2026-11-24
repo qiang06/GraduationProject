@@ -52,6 +52,21 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+/**
+ * 帖子服务实现：发帖、列表/详情、编辑删除、收藏、置顶与管理端维护。
+ * <p>
+ * 几个容易踩的点：
+ * <ul>
+ *   <li>匿名由 {@code db_topic_type.anonymous} 决定，不是清 uid —— 列表里对非作者把 uid 置空，
+ *       详情/评论只隐藏作者身份，作者本人仍可编辑/删除（AGENTS.md 坑 13）；</li>
+ *   <li>{@code extra} 只接受 {@link #EXTRA_KEYS} 里按分类 code 列出的键，值经 jsoup 去标签并截断，
+ *       前端 {@code TopicEditor.vue} 的 {@code extraFields} 要同步改（坑 12）；</li>
+ *   <li>列表预览走 {@code topic:preview:} Redis 缓存（{@link #PREVIEW_CACHE_MINUTES} 分钟），
+ *       任何写操作（编辑/删帖/改状态/置顶/屏蔽）都必须清掉，否则列表显示旧内容（坑 14）；</li>
+ *   <li>{@code locked=1} 禁止评论与编辑（作者也不行），{@code invisible=1} 对非作者等同于「不存在」（坑 16）。</li>
+ * </ul>
+ * 返回 {@code String} 的方法沿用「null 表示成功，否则是给前端的错误文案」的约定。
+ */
 @Service
 public class TopicPostServiceImpl extends ServiceImpl<TopicMapper, Topic> implements TopicPostService {
 

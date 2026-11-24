@@ -8,13 +8,22 @@ import lombok.Data;
  */
 @Data
 public class TopicAuthorVO {
+    /** 作者账号 id */
     Integer id;
+    /** 用户名 */
     String username;
+    /** 头像路径 */
     String avatar;
+    /** 邮箱（受隐私开关控制） */
     String email;
+    /** 性别：0 男、1 女（受隐私开关控制） */
     Integer gender;
+    /** 手机号（受隐私开关控制） */
     String phone;
+    /** QQ（受隐私开关控制） */
     String qq;
+    /** 微信（受隐私开关控制） */
     String wx;
+    /** 个人简介（受隐私开关控制） */
     String desc;
 }

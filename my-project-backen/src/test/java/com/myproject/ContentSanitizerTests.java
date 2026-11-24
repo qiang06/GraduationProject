@@ -10,6 +10,7 @@ class ContentSanitizerTests {
 
     private final ContentSanitizer sanitizer = new ContentSanitizer();
 
+    /** 白名单直接丢弃 script/iframe/svg 整段，并剥掉 img 上的 onerror 事件属性 */
     @Test
     void removesScriptAndEventHandlers() {
         String attack = "<p>正常文字</p><script>alert(1)</script>"
@@ -27,6 +28,7 @@ class ContentSanitizerTests {
         assertTrue(clean.contains("正常文字"), "误删了正常文字");
     }
 
+    /** 只剥 href，链接文字要保留，否则正文会缺字 */
     @Test
     void stripsJavascriptUrls() {
         String clean = sanitizer.sanitize("<a href=\"javascript:alert(1)\">点我</a>");
@@ -35,6 +37,7 @@ class ContentSanitizerTests {
         assertTrue(clean.contains("点我"), "误删了链接文字");
     }
 
+    /** style 是放行的，所以必须自己挡掉 {@code url()}（可指向 javascript:）；颜色是 Quill 的常用功能，不能一起删 */
     @Test
     void stripsDangerousInlineStylesButKeepsColors() {
         String dirty = "<span style=\"background:url(javascript:alert(1))\">x</span>"
@@ -47,6 +50,7 @@ class ContentSanitizerTests {
         assertTrue(clean.contains("color"), "误删了正常的颜色样式（Quill 会用到）");
     }
 
+    /** 防回归：过滤过狠会让所有帖子图片、对齐、列表失效，比放过一个 XSS 更难排查 */
     @Test
     void keepsRealQuillOutputIntact() {
         // 取自本项目编辑器真实会产出的结构，含绝对图片地址
@@ -66,6 +70,7 @@ class ContentSanitizerTests {
         assertTrue(clean.contains("color"), "丢失了颜色");
     }
 
+    /** {@code data:} 里塞 SVG 可以执行脚本，且会把 base64 撑进库，一律拒绝（图片必须先存 MinIO） */
     @Test
     void blocksDataUriImages() {
         String clean = sanitizer.sanitize(
@@ -74,6 +79,7 @@ class ContentSanitizerTests {
         assertFalse(clean.contains("data:"), "data: 协议应被拒绝（可承载 script）");
     }
 
+    /** null 原样返回（调用方自己判空），纯空白不解析直接返回，避免把 {@code <p> </p>} 判成有内容 */
     @Test
     void blankInputPassesThrough() {
         assertNull(sanitizer.sanitize(null));

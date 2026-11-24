@@ -42,6 +42,18 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 多级评论服务实现：发表/回复、按顶层分页查询、删除子树。
+ * <p>
+ * 树不是递归查库，而是把某帖评论按 {@code root_id} 一次性捞出后在内存里组装（{@code buildVO}），
+ * 所以 {@code CommentPageVO.total} 是顶层条数（分页用），{@code allTotal} 才是含所有回复的总数
+ * （AGENTS.md 坑 22）。
+ * <p>
+ * 约束：最多 {@link #MAX_DEPTH} 层；同一用户 3 秒内只能发一条；正文先经 {@code ContentSanitizer}
+ * 白名单过滤再判长（纯文本 {@link #MAX_TEXT_LENGTH} 字 / HTML {@link #MAX_HTML_LENGTH} 字符）；
+ * jwt-1.0 迁移过来的 Quill Delta 旧评论由 {@code deltaToHtml} 兼容渲染（坑 21）；
+ * 删除父评论会连带删整棵子树，不做软删除。
+ */
 @Service
 public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> implements CommentService {
 

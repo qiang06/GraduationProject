@@ -19,7 +19,13 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * 用于验证相关Controller包含用户的注册、重置密码等操作
+ * 认证相关接口（{@code /api/auth}，公开访问，见 {@code SecurityConfiguration} 的白名单）。
+ * <p>
+ * 包含登录（由 Spring Security 表单认证接管，本类不写实现）、退出登录（JWT 进 Redis 黑名单）、
+ * 邮箱验证码申请、注册、重置密码与重置校验。所有 {@code String} 返回值都经
+ * {@link ControllerUtils#messageHandle} 转成 {@link RestBean}：null 视为成功，否则是错误提示。
+ * <p>
+ * 邮箱验证码有 60 秒发送间隔（{@code spring.web.verify.mail-limit}），验证码与冷却 key 都在 Redis。
  */
 @Validated
 @RestController

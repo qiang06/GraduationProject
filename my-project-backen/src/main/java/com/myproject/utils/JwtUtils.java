@@ -20,6 +20,20 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * JWT 签发、解析与注销工具（HMAC256）。
+ * <p>
+ * 令牌放在 {@code Authorization: Bearer <token>} 头里，claims 为 {@code id / name / authorities}
+ * 加一个 UUID 作为 JTI。过期时间由 {@code spring.security.jwt.expire} 决定，<b>单位是天</b>
+ * （{@link #expireTime()} 里是 {@code HOUR * expire * 24}，AGENTS.md 坑 3）。
+ * <p>
+ * 「注销」不是改令牌，而是把 JTI 按剩余有效期写进 Redis 黑名单
+ * （{@code Const.JWT_BLACK_LIST + uuid}），{@link #resolveJwt} 每次都会查这张表，
+ * 因此退出登录后同一令牌立刻失效。
+ * <p>
+ * 注意：{@link #resolveJwt} 只负责验签/过期/黑名单；权限以数据库为准，
+ * 由调用方把最新 {@code db_account.role} 传进 {@link #toUser(DecodedJWT, String)} 重建（坑 15）。
+ */
 @Component
 public class JwtUtils {
 
@@ -134,12 +148,27 @@ public class JwtUtils {
 
     }
 
-    public UserDetails toUser(DecodedJWT jwt) {
+    /**
+     * 把 token 还原成 UserDetails。
+     *
+     * role 传数据库里的最新角色：管理员在后台改过角色后立即生效，不用等用户重新登录。
+     * role 为 null（账号已被删除）时退回 token 里自带的 authorities，后续接口会自然 401/403。
+     */
+    public UserDetails toUser(DecodedJWT jwt, String role) {
         Map<String, Claim> claims = jwt.getClaims();
+        String[] authorities;
+        if (role == null) {
+            authorities = claims.get("authorities").asArray(String.class);
+        } else if (Const.ROLE_ADMIN.equals(role)) {
+            // 管理员同时拥有普通用户权限（见 SecurityConfiguration 的 hasAnyRole）
+            authorities = new String[]{"ROLE_" + Const.ROLE_ADMIN, "ROLE_" + Const.ROLE_DEFAULT};
+        } else {
+            authorities = new String[]{"ROLE_" + Const.ROLE_DEFAULT};
+        }
         return User
                 .withUsername(claims.get("name").asString())
                 .password("*********")
-                .authorities(claims.get("authorities").asArray(String.class))
+                .authorities(authorities)
                 .build();
     }
 

@@ -1,8 +1,33 @@
 spring:
+  config:
+    # 把仓库根目录的 .env（MAIL_* / WEATHER_API_KEY 等）当作 properties 自动加载。
+    # 这样不管用 IDEA、mvn spring-boot:run 还是 demo-env.sh 启动，都不会漏掉密钥；
+    # 真正的环境变量优先级仍高于这里的文件。文件不存在时静默跳过（optional）。
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:./.env[.properties]
+      # IDEA 的工作目录常是整个工程的上一层（GraduationProject），此时要从这里找
+      - optional:file:./my-project/.env[.properties]
+      - optional:file:../my-project/.env[.properties]
+  servlet:
+    multipart:
+      # 图书馆站内阅读的 PDF 上限 50MB（图片上传另有 5MB 代码校验）
+      max-file-size: 50MB
+      max-request-size: 55MB
   mail:
     host: ${MAIL_HOST:smtp.163.com}
+    # 163/QQ 都走 465 + SSL；25 端口明文经常被服务商限流，而且 JavaMail 默认不设超时，
+    # 连上不发问候就会把 MQ 消费线程永久挂住（2026-10-23 实测踩到）
+    port: ${MAIL_PORT:465}
     username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.ssl.enable: ${MAIL_SSL:true}
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   rabbitmq:
     addresses: ${RABBITMQ_ADDRESSES:localhost}
     username: ${RABBITMQ_USERNAME:admin}
