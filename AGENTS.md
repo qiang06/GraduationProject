@@ -129,11 +129,19 @@ VO 必须有无参构造函数，字段缺失静默跳过，不做类型转换�
 
 ### 3.5 权限
 
-- 公开：`/api/auth/**`、`/error`、`/images/**`、`/swagger-ui/**`、`/v3/api-docs/**`
+- 公开：`/api/auth/**`、`/error`、`/images/**`、`/swagger-ui/**`、`/swagger-ui.html`、`/v3/api-docs/**`
 - `/api/admin/**` 需要 `ROLE_admin`（字符串 `admin`），其余需要 `ROLE_user`；管理员也能使用普通用户接口
 - 登录时被封禁的账号（`db_account.banned=1`）直接返回 403；**已登录的账号被后台封禁后，下一个请求就会被
   `JwtAuthorizeFilter` 拦下**（同样 403 `此账号已被封禁`），不用等 token 过期
-- **Swagger 实际不可用**：pom 没有 springdoc 依赖，访问 `/v3/api-docs` 是 404。别在论文里写「已集成 Swagger」
+- **接口文档（2026-11-24 接入）**：`springdoc-openapi-starter-webmvc-ui`，页面
+  `http://localhost:8080/swagger-ui/index.html`，JSON `/v3/api-docs`；标题与 JWT Bearer 认证方案在
+  `config/OpenApiConfig.java`，接口清单自动扫描（当前 72 个接口，71 个路径），新增 Controller 不用改配置。
+  **版本锁 2.8.9，别升 2.8.17**：后者把 resource handler 拼成 `/swagger-ui/**/*swagger-initializer.js`，
+  Spring 6.2 的 `PathPatternParser` 不允许 `**` 后面再有内容，后端直接 `APPLICATION FAILED TO START`
+  （报 `Invalid mapping pattern detected`）。它建议的 `spring.mvc.pathmatch.matching-strategy=ant_path_matcher`
+  能绕过，但那是全局改请求匹配策略，**不要用**。
+  坑：`/doc.html` 是 knife4j 的路径，**本项目没装 knife4j**，访问它会落到 `.anyRequest()` 返回 401
+  （HTTP 码被包成 200，body 里 `code:401`）；改 pom 后必须重启后端，IDEA 里的旧进程不会热加载新依赖
 
 ### 3.6 限流
 
@@ -380,7 +388,7 @@ npm run build                  # dist/
 1. **凭据已外置到 `.env`**：`application.yml` 里都是 `${ENV:}` 空默认值，邮件授权码 / 天气 key 放在仓库根
    `.env`（gitignored，后端自动加载，见第 7 条）。**别把真值写回 yml**；10-17 之前的旧 `target/*.jar`
    里还烤着明文邮箱授权码，已随 2026-10-22 重打包消失
-2. **Swagger 是 404**（见 3.5）
+2. **接口文档在 `/swagger-ui/index.html`**（springdoc，见 3.5）；`/doc.html` 是 knife4j 的路径，本项目没装，访问是 401
 3. **JWT 过期单位是天**（见 3.4）
 4. **评论最多 10 层**：第 11 层会被后端拒绝（`回复层级最多 10 层`）；视觉缩进最多 3 层
 5. **正文经过 jsoup 白名单**：新增标签/属性要先改 `ContentSanitizer`，否则会被静默剥掉

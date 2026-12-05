@@ -7,6 +7,10 @@
  *      store/index.js 拼头像地址、net/api/image.js 拼图片地址都依赖这个值；
  *   2. 手动引入 Element Plus 的 el-overlay / el-message / el-message-box 三份样式与暗色变量
  *      （组件样式由 unplugin-vue-components 自动注入，但 ElMessage / ElMessageBox 是 JS 直接调用）。
+ *
+ * 这是一个纯副作用文件：没有任何导出，所有 import 顺序都有意义 ——
+ * 样式 import 必须在 archive.css 之后才谈得上覆盖，baseURL 必须在任何组件发请求之前设好
+ * （App.vue 挂载时就会拉用户信息）。改这里的顺序前先确认没有别处依赖「先设置后使用」。
  */
 import { createApp } from 'vue'
 import App from './App.vue'
@@ -28,11 +32,14 @@ import { createPinia} from "pinia";
 // 注意 store/index.js 拼头像、image.js 拼图片 URL 都依赖这个值，必须在使用前设置。
 axios.defaults.baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
 
+// 根实例在这一步就创建，但此时还没挂载，所以 App.vue 的 setup 不会先于下面的插件注册执行
 const app = createApp(App)
 
 // 顺序无关，但 Pinia 必须先于任何 useStore() 调用
 app.use(createPinia())
+// 路由注册在 Pinia 之后：路由守卫里会读 store（比如登录态与角色），要保证 store 已可解析
 app.use(router)
 
 
+// 真正插入 DOM 到 index.html 的 #app；挂载前 App.vue 里针对后端 /api/user/info 的请求才会发出
 app.mount('#app')

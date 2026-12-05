@@ -1,128 +1,244 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  校园论坛后端（my-project-backen）的 Maven 构建描述文件。
+  职责：声明 Spring Boot 父 POM、Java 17 编译级别，以及后端全部第三方依赖。
+  架构位置：这是后端唯一的依赖真源。application.yml 里出现的每个中间件（MySQL／Redis／RabbitMQ／
+  MinIO／Mail）都必须在这里有对应 starter，少一个就会在启动阶段因为找不到自动配置类而失败。
+  关键设计：能用 spring-boot-starter-parent 管的版本就交给父 POM 统一管，只有 starter 没覆盖的库才显式钉死版本，
+  避免同一库出现两个版本；凭据一律不写在这里，从仓库根 .env 注入（见 AGENTS.md 坑 1）。
+  已知坑：GraalVM native 插件虽然是声明了的，但没有 reachability metadata，实际不能做 native 编译（坑 9）。
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <!-- POM 模型版本，Maven 2 之后只有 4.0.0 一个合法取值 -->
     <modelVersion>4.0.0</modelVersion>
+    <!-- 父 POM 选 Spring Boot 官方 parent：它统一锁定了 Spring、Jackson、Tomcat 等整套版本，避免版本错配 -->
     <parent>
+        <!-- 父 POM 的组织标识，Spring Boot 官方仓库 -->
         <groupId>org.springframework.boot</groupId>
+        <!-- 父 POM 的构件名，即 Spring Boot 的 starter 父工程 -->
         <artifactId>spring-boot-starter-parent</artifactId>
+        <!-- 版本固定 3.5.0：本项目基线，换了它依赖树整体会漂移，不要随手升级 -->
         <version>3.5.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
+    <!-- 本项目自身坐标的组织标识，Spring Initializr 默认生成 com.example，与代码包名 com.myproject 并不一致，仅作标识用 -->
     <groupId>com.example</groupId>
+    <!-- 构件名。注意目录名拼作 backen（少一个 d），这里必须和目录保持一致，否则 IDE 识别工程会出问题 -->
     <artifactId>my-project-backen</artifactId>
+    <!-- 开发期版本号，SNAPSHOT 表示尚未发布正式版，打包产物名会带上它 -->
     <version>0.0.1-SNAPSHOT</version>
+    <!-- 工程显示名，IDEA 的 Maven 面板里显示的就是这个值 -->
     <name>my-project-backen</name>
+    <!-- 工程描述，纯展示用，不影响构建 -->
     <description>my-project-backen</description>
+    <!-- 空元素占位：Initializr 生成时留下的字段，没有值，保留是为了保持文件结构不变 -->
     <url/>
+    <!-- 许可证声明块，目前为空占位，毕业设计不涉及开源许可 -->
     <licenses>
+        <!-- 空许可证条目，无内容 -->
         <license/>
     </licenses>
+    <!-- 开发者信息块，同样为空占位 -->
     <developers>
+        <!-- 空开发者条目，无内容 -->
         <developer/>
     </developers>
+    <!-- 源码管理信息块，空占位。真实仓库地址在 AGENTS.md 里记录，不在这里配 -->
     <scm>
+        <!-- 只读连接地址，空 -->
         <connection/>
+        <!-- 可写连接地址，空 -->
         <developerConnection/>
+        <!-- 标签名，空 -->
         <tag/>
+        <!-- 浏览地址，空 -->
         <url/>
     </scm>
+    <!-- 自定义构建属性，Maven 会把它当变量注入到编译过程 -->
     <properties>
+        <!-- 编译与运行都用 Java 17：与 spring-boot-starter-parent 3.5 的最低要求一致，也让 record、switch 表达式可用 -->
         <java.version>17</java.version>
     </properties>
+    <!-- 依赖清单：顺序按「认证 → Web → 数据库 → 测试 → 工具库 → 中间件」大致排列，新增依赖请沿用这个分组习惯 -->
     <dependencies>
+        <!-- Spring Security：负责登录认证（表单登录）、密码 BCrypt 校验、路径级别的角色鉴权 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名，引入后自动配置 SecurityFilterChain 与密码编码器 -->
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+        <!-- Web starter：内嵌 Tomcat + Spring MVC + Jackson，本项目所有 REST 接口都依赖它 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
+        <!-- MySQL 驱动：只在运行期需要（编译期代码里不直接出现驱动类），所以 scope 设为 runtime -->
         <dependency>
+            <!-- MySQL 官方驱动的新坐标，替代旧的 mysql:mysql-connector-java -->
             <groupId>com.mysql</groupId>
+            <!-- 构件名 -->
             <artifactId>mysql-connector-j</artifactId>
+            <!-- runtime 作用域：打包进 jar 但不参与编译，能编译通过说明代码没直接引用驱动实现类 -->
             <scope>runtime</scope>
         </dependency>
+        <!-- 测试基础包：JUnit 5 + Spring Test + AssertJ，mvn test 时才有意义 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-test</artifactId>
+            <!-- test 作用域：不会进入最终产物 -->
             <scope>test</scope>
         </dependency>
+        <!-- 安全测试工具：提供 @WithMockUser 等注解，用于给受限接口写鉴权测试 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.security</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-security-test</artifactId>
+            <!-- test 作用域 -->
             <scope>test</scope>
         </dependency>
+        <!-- Lombok：用 @Data／@Slf4j 等注解生成 getter、setter、日志字段，减少 DTO 样板代码。
+             版本要显式钉住是因为它不归 Boot 的依赖管理管；1.18.38 是能配合 JDK 17 的版本 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.projectlombok</groupId>
+            <!-- 构件名 -->
             <artifactId>lombok</artifactId>
+            <!-- 显式版本，升级前先确认 Annotation Processor 与 IDEA 插件兼容 -->
             <version>1.18.38</version>
         </dependency>
+        <!-- fastjson2：对外转 JSON 字符串（例如把 RestBean 直接写进 response）和解析第三方返回体，比 Jackson 更宽松 -->
         <dependency>
+            <!-- 阿里系组织标识 -->
             <groupId>com.alibaba.fastjson2</groupId>
+            <!-- 构件名 -->
             <artifactId>fastjson2</artifactId>
+            <!-- 显式钉 2.0.51：fastjson1 有反序列化漏洞史，这里用 2.x 分支 -->
             <version>2.0.51</version>
         </dependency>
+        <!-- java-jwt：JWT 签发与校验库（HMAC256），JwtUtils 与 JwtAuthorizeFilter 用到 -->
         <dependency>
+            <!-- Auth0 组织标识 -->
             <groupId>com.auth0</groupId>
+            <!-- 构件名 -->
             <artifactId>java-jwt</artifactId>
+            <!-- 4.4.0 起 API 换成 builder 风格，和 3.x 不兼容，不要降级 -->
             <version>4.4.0</version>
         </dependency>
+        <!-- Redis starter：存 JWT 黑名单、限流计数、验证码、帖子列表缓存等（key 前缀见 AGENTS.md 3.7） -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
+        <!-- MyBatis-Plus（Boot 3 专用 starter）：单表 CRUD 与分页插件，省掉大部分 XML 映射 -->
         <dependency>
+            <!-- 包组织标识 -->
             <groupId>com.baomidou</groupId>
+            <!-- 构件名，注意 Boot 3 必须用带 spring-boot3 的坐标，用错会报找不到自动配置 -->
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <!-- 版本与下面的 jsqlparser 必须完全一致，否则 Count 语句解析会抛类找不到 -->
             <version>3.5.12</version>
         </dependency>
+        <!-- MyBatis-Plus 的 SQL 解析扩展：3.5.9 之后分页插件的 count 优化被拆到这个包，缺了分页会直接失效 -->
         <dependency>
+            <!-- 包组织标识 -->
             <groupId>com.baomidou</groupId>
+            <!-- 构件名 -->
             <artifactId>mybatis-plus-jsqlparser</artifactId>
+            <!-- 与 starter 保持同一版本号 -->
             <version>3.5.12</version>
         </dependency>
+        <!-- 邮件 starter：注册验证码、找回密码、换绑邮箱都要发信，实际投递在 MailQueueListener 里异步做 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
+        <!-- AMQP starter：接 RabbitMQ，发信请求先进队列再异步消费，避免接口被 SMTP 的几秒延迟拖住 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
+        <!-- 参数校验：让 @NotBlank／@Size 等注解生效（Hibernate Validator 实现），VO 上的约束靠它把关 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>org.springframework.boot</groupId>
+            <!-- 构件名 -->
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <!--     对象存储Minio依赖     -->
         <dependency>
+            <!-- MinIO 官方 SDK -->
             <groupId>io.minio</groupId>
+            <!-- 构件名 -->
             <artifactId>minio</artifactId>
+            <!-- 8.3.9 是较稳的一版；升级 8.5 及以上要顺带升级 okhttp，容易引起冲突 -->
             <version>8.3.9</version>
         </dependency>
+        <!-- Hutool 工具集：字符串判空、日期格式化、随机串等，项目里当作通用小工具箱用 -->
         <dependency>
+            <!-- 组织标识 -->
             <groupId>cn.hutool</groupId>
+            <!-- 构件名，all 是全家桶，体积大但免去逐个挑模块 -->
             <artifactId>hutool-all</artifactId>
+            <!-- 5.8.16：5.8.x 系列，升级前注意部分方法的弃用变化 -->
             <version>5.8.16</version>
         </dependency>
         <!-- 富文本白名单过滤，用于阻断存储型 XSS -->
         <dependency>
+            <!-- jsoup 组织标识 -->
             <groupId>org.jsoup</groupId>
+            <!-- 构件名：ContentSanitizer 用它按白名单清洗帖子、评论、公告正文 -->
             <artifactId>jsoup</artifactId>
+            <!-- 1.17.2：支持 Safelist 的富文本配置，低版本 API 不一致 -->
             <version>1.17.2</version>
+        </dependency>
+        <!-- 接口文档：springdoc 扫描 Controller 生成 OpenAPI 3 规范，并自带 Swagger UI 页面。
+             访问 /swagger-ui/index.html 看界面、/v3/api-docs 拿 JSON，两个路径都在 SecurityConfiguration 里放行了。
+             注意：这是 springdoc 2.x 的「starter」形态，不要换成 1.x 的 springdoc-openapi-ui（那是 Spring Boot 2 的写法，3.x 上类扫描不生效） -->
+        <dependency>
+            <!-- 组织标识 -->
+            <groupId>org.springdoc</groupId>
+            <!-- 构件名：webmvc 版对应 Spring MVC（本项目没有 WebFlux），ui 后缀表示连 Swagger UI 的静态资源一起带进来 -->
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <!-- 2.8.x 是配 Spring Boot 3.5 的系列，不要跟着升到 3.x（3.x 要求 Spring Boot 4，这里会直接启动失败）。
+                 具体锁 2.8.9：2.8.17 拼出的资源路径 /swagger-ui/**/*swagger-initializer.js 会被 Spring 6.2 的
+                 PathPatternParser 判为非法（** 后面不能再有内容），启动直接 APPLICATION FAILED TO START -->
+            <version>2.8.9</version>
         </dependency>
     </dependencies>
 
 
+    <!-- 构建配置：只关心插件，这里没有自定义资源目录或 profile -->
     <build>
+        <!-- 插件列表 -->
         <plugins>
+            <!-- GraalVM native 编译插件：声明了但没有 reachability metadata，实际跑不通（坑 9），
+                 保留只是因为它是 Initializr 生成的默认内容之一 -->
             <plugin>
+                <!-- 组织标识 -->
                 <groupId>org.graalvm.buildtools</groupId>
+                <!-- 构件名 -->
                 <artifactId>native-maven-plugin</artifactId>
             </plugin>
+            <!-- Spring Boot 打包插件：负责把依赖打进可执行 jar 并生成 MANIFEST 的启动类，
+                 mvn package 之后 target 下那个 jar 就是它产出的 -->
             <plugin>
+                <!-- 组织标识 -->
                 <groupId>org.springframework.boot</groupId>
+                <!-- 构件名 -->
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
         </plugins>

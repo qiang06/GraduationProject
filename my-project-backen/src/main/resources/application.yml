@@ -1,66 +1,124 @@
+# ============================================================================
+# 校园论坛后端主配置（Spring Boot 3）
+#
+# 约定：所有敏感值都是 ${环境变量:默认值} 形式，真值放仓库根的 .env，
+# 由下面 spring.config.import 自动加载；不要把密钥/授权码写回本文件
+# （历史遗留的 target/*.jar 曾把明文授权码打进包里，见 AGENTS.md 坑 1）。
+# 冒号后面的默认值只保证「本机开箱能跑」，生产必须用环境变量覆盖。
+# ============================================================================
 spring:
+  # 外部配置导入：把 .env 当成 properties 补进来，比环境变量好维护，也方便换机器
   config:
     # 把仓库根目录的 .env（MAIL_* / WEATHER_API_KEY 等）当作 properties 自动加载。
     # 这样不管用 IDEA、mvn spring-boot:run 还是 demo-env.sh 启动，都不会漏掉密钥；
     # 真正的环境变量优先级仍高于这里的文件。文件不存在时静默跳过（optional）。
     import:
+      # 后端的上一级目录（IDE 里工作目录常是仓库根 my-project 的父级，或 my-project 本身）
       - optional:file:../.env[.properties]
+      # 当前工作目录：命令行在 my-project-backen 里启动时命中这一条
       - optional:file:./.env[.properties]
       # IDEA 的工作目录常是整个工程的上一层（GraduationProject），此时要从这里找
       - optional:file:./my-project/.env[.properties]
+      # 兜底一条：工作目录再上一层时的相对位置
       - optional:file:../my-project/.env[.properties]
+  # Servlet 容器相关
   servlet:
+    # 文件上传大小限制：图书馆电子书是最大的一类上传
     multipart:
       # 图书馆站内阅读的 PDF 上限 50MB（图片上传另有 5MB 代码校验）
       max-file-size: 50MB
+      # 整个请求体上限略大于单文件上限，给表单其他字段和 multipart 边界留余量
       max-request-size: 55MB
+  # 邮件：注册/找回密码的验证码通过 RabbitMQ 异步投递，这里只配发信服务器
   mail:
+    # 163 邮箱 SMTP；换服务商时改这里或设 MAIL_HOST
     host: ${MAIL_HOST:smtp.163.com}
     # 163/QQ 都走 465 + SSL；25 端口明文经常被服务商限流，而且 JavaMail 默认不设超时，
     # 连上不发问候就会把 MQ 消费线程永久挂住（2026-10-23 实测踩到）
     port: ${MAIL_PORT:465}
+    # 发信账号：为空时 MailQueueListener 会直接失败，所以必须从 .env 注入
     username: ${MAIL_USERNAME:}
+    # 163/QQ 用的是「授权码」而不是登录密码，同样只从 .env 注入
     password: ${MAIL_PASSWORD:}
+    # 邮件头编码；中文正文/主题靠它避免乱码
     default-encoding: UTF-8
+    # JavaMail 底层属性
     properties:
+      # 必须认证：163 不允许匿名转发
       mail.smtp.auth: true
+      # 465 端口是隐式 SSL；改成 587 时要换成 STARTTLS 相关配置
       mail.smtp.ssl.enable: ${MAIL_SSL:true}
+      # 建连超时 10 秒：不设的话 MQ 消费线程会被半死连接长期占住（见上面 port 的注释）
       mail.smtp.connectiontimeout: 10000
+      # 读超时 10 秒：服务端迟迟不回包时不至于无限等待
       mail.smtp.timeout: 10000
+      # 写超时 10 秒：上传大附件或网络抖动时的保护
       mail.smtp.writetimeout: 10000
+  # RabbitMQ：只用于异步发验证码邮件，队列在 RabbitConfiguration 里声明
   rabbitmq:
+    # 本机默认 localhost；本机容器映射的是 5672
     addresses: ${RABBITMQ_ADDRESSES:localhost}
+    # 默认口令与 docker-compose 里的 admin 账号一致
     username: ${RABBITMQ_USERNAME:admin}
+    # 同上；生产环境务必覆盖
     password: ${RABBITMQ_PASSWORD:admin123}
+    # 虚拟主机用根路径 /，不额外隔离
     virtual-host: ${RABBITMQ_VHOST:/}
+  # 安全相关
   security:
+    # Spring Security 过滤器链整体顺序；CorsFilter(-102)/FlowLimitingFilter(-101) 排在它前面
     filter:
       order: -100
+    # JWT 配置：被 JwtUtils 读取
     jwt:
+      # HMAC256 密钥；改了它等于让所有已签发令牌立即失效（用户需要重新登录）
       key: ${JWT_SECRET:change-this-local-secret}
+      # 有效期，单位是「天」（JwtUtils.expireTime 里按 HOUR * expire * 24 换算，见 AGENTS.md 坑 3）
       expire: ${JWT_EXPIRE_DAYS:7}
+  # 数据源：MySQL 8，库名 test
   datasource:
+    # 必须带 serverTimezone=Asia/Shanghai，否则库里 datetime 会按 UTC 解释，时间整体偏 8 小时
     url: ${DB_URL:jdbc:mysql://localhost:3306/test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    # 本机容器默认 root
     username: ${DB_USERNAME:root}
+    # 默认弱口令只用于本地；对外部署必须覆盖
     password: ${DB_PASSWORD:root}
+    # MySQL 8 的驱动类；容器 lower_case_table_names=2 是启动硬条件，与这里无关但别改容器参数
     driver-class-name: com.mysql.cj.jdbc.Driver
+  # 应用级参数：验证码频率与全局限流，由 @ConfigurationProperties 或 @Value 读取
   web:
+    # 邮箱验证码
     verify:
+      # 同一邮箱两次发码的最小间隔（秒）；默认 60，防止被当成短信轰炸工具
       mail-limit: ${MAIL_CODE_INTERVAL:60}
+    # FlowLimitingFilter 的全局限流参数
     flow:
+      # 计数窗口长度（秒）：默认 2 秒
       period: ${FLOW_PERIOD:2}
+      # 窗口内允许的请求数：默认 50 次
       limit: ${FLOW_LIMIT:50}
+      # 超限后的封禁时长（秒）：默认 30 秒
       block: ${FLOW_BLOCK_SECONDS:30}
       # 仅在服务部署于可信反向代理之后时开启，否则客户端可伪造 X-Forwarded-For 绕过限流
       trust-proxy: ${FLOW_TRUST_PROXY:false}
+  # MinIO 对象存储：图片与电子书文件都放这里（bucket: study / avatar）
   minio:
+    # API 端口 9000（9001 是控制台），不要填错
     endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    # 默认账号，与容器初始化参数对应
     username: ${MINIO_USERNAME:minio}
+    # 默认口令，生产必须覆盖
     password: ${MINIO_PASSWORD:password}
+  # Redis：JWT 黑名单、限流计数、验证码、帖子列表缓存都在这
   data:
     redis:
+      # 注意是 6385：论坛连的是 redis_5.0 容器，不是默认的 6379
       port: ${REDIS_PORT:6385}
+      # 本机容器
       host: ${REDIS_HOST:localhost}
+      # 本机容器未设密码，留空表示不认证
       password: ${REDIS_PASSWORD:}
+  # 和风天气：仅 /api/forum/weather* 用
   weather:
+    # key 只放 .env（WEATHER_API_KEY）；为空时天气接口会在 3ms 内返回 400（根本没发网络请求）
     key: ${WEATHER_API_KEY:}

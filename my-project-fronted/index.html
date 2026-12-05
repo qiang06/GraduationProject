@@ -1,11 +1,36 @@
 <!DOCTYPE html>
+<!--
+  Vite 应用的 HTML 入口（Vue 3 单页应用的唯一一张真实页面）。
+
+  职责：只提供 <head> 静态资源、一个空的 #app 挂载点、以及指向 src/main.js 的模块入口。
+  所有界面（登录页、帖子广场、管理端、在线阅读器）都由 vue-router 在 #app 内部渲染，
+  所以这里不写任何业务结构；换布局只改 views/IndexView.vue 与 views/AdminView.vue。
+
+  关键设计与坑：
+  1. 这段说明放在 <!DOCTYPE html> 之后而不是之前 —— doctype 前出现任何内容都会让浏览器退回怪异模式（quirks mode）。
+  2. <style> 里只放 body 的零边距与系统字体栈，属于首屏防抖：等 element-plus 的样式表加载完之前，
+     页面不会先闪一下浏览器默认的 8px 白边与衬线字体。
+  3. 和风天气图标字体走 jsdelivr CDN（Weather.vue 的 <i class="qi-xxx"> 依赖它）；
+     离线或被墙时只丢天气图标，其余功能不受影响。
+  4. 样式表内部刻意不写注释：CSS 里能用的注释只有一种，而校验口径与可读性都更希望说明集中在块外。
+-->
 <html lang="">
   <head>
+    <!-- 统一 UTF-8：界面文案、帖子正文、课程名都是中文，缺这行会出现乱码 -->
     <meta charset="UTF-8">
+    <!-- 站点图标，放在 public/ 根目录，构建时被原样拷进 dist -->
     <link rel="icon" href="/favicon.ico">
+    <!-- 视口声明：移动端按设备宽度渲染；阅读器（LibraryReader）与评论卡片的自适应都依赖它 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <!-- 和风天气图标字体：天气卡片的晴/雨/云是字体图标而非图片，所以只需一份 CSS，不占额外图片请求 -->
       <link href="https://cdn.jsdelivr.net/npm/qweather-icons@1.7.0/font/qweather-icons.css" rel="stylesheet">
+      <!-- 浏览器标签页标题；SPA 内部切路由不会同步改它（代码里没有 document.title 赋值），刷新后仍是这四个字 -->
       <title>校园论坛</title>
+      <!-- 首屏兜底样式，规则 body { } 内只有两条声明：
+           margin: 0 —— 清掉浏览器默认的 8px 外边距，否则整页会有一圈白边并出现横向滚动条；
+           font-family —— 系统字体栈，按平台优先命中（macOS 走 system-ui/-apple-system，Windows 走 Segoe UI，
+           Linux 走 Noto Sans/Liberation Sans 并回退到 sans-serif），末尾追加 Apple/Segoe/Noto 的彩色 emoji 字体，
+           不引外部 Web Font，省一次网络请求也避免字体闪烁。 -->
       <style>
           body {
               margin: 0;
@@ -17,7 +42,9 @@
       </style>
   </head>
   <body>
+    <!-- Vue 应用的根挂载点：main.js 里 app.mount('#app') 找的就是这个 id，改名必须两边一起动 -->
     <div id="app"></div>
+    <!-- 模块入口：type="module" 让浏览器按 ESM 解析，dev 下由 Vite 提供 HMR，build 后被打成带 hash 的资源 -->
     <script type="module" src="./src/main.js"></script>
   </body>
 </html>

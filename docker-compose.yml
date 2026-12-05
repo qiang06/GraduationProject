@@ -1,47 +1,88 @@
+# 校园论坛本地基础设施编排：MySQL、Redis、RabbitMQ、MinIO 四个中间件。
+# 位置：仓库根，与 my-project-backen / my-project-fronted / grade-service 同级；
+# 本文件只负责「被依赖的服务」，三个业务进程由 scripts/demo-env.sh 或 npm/mvn 各自拉起。
+# 设计决策：① 端口照抄本机实际在跑的容器（3306 / 6385 / 5672 / 15672 / 9000 / 9001），
+# 这样后端 application.yml 里那套连接串不用为换环境改一次；② 所有密码写成 ${变量:-默认值}，
+# 既能零配置起，又能被仓库根 .env 覆盖（.env 已 gitignore，见 AGENTS.md 第 8 节第 1 条）。
+# 已知坑：基础设施已经跑着时再 docker compose up 会端口冲突，日常不要走这条路径（AGENTS.md 1.2）；
+# 已知坑：命名卷是空库，首次起完要手工导入 test.sql 建表，否则后端启动即报「表不存在」。
 services:
+  # MySQL 8：论坛唯一的持久化数据库，库名 test，15 张表都在这里（见 AGENTS.md 第 4 节）
   mysql:
+    # 钉死 8.0 而不是 latest：8.4 起默认认证插件变化，旧 JDBC 驱动可能连不上
     image: mysql:8.0
+    # 只在「卷为空、容器首次初始化」时生效；卷里已有数据后再改这里不会重跑 initdb
     environment:
+      # root 密码；未设置 MYSQL_ROOT_PASSWORD 时退化为 root，仅够本机演示
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      # 首次启动自动创建的库名，必须与后端 JDBC URL 里的 /test 一致
       MYSQL_DATABASE: ${MYSQL_DATABASE:-test}
     ports:
+      # 宿主机 3306 直通容器：后端、scripts/selfcheck.sh 的 docker exec 都按这个端口找
       - "3306:3306"
     volumes:
+      # 数据卷挂到 MySQL 默认 datadir；不挂卷则容器一删数据全丢
       - mysql-data:/var/lib/mysql
 
+  # Redis：承载 JWT 黑名单、限流计数器、验证码、天气与帖子列表缓存（key 前缀见 AGENTS.md 3.7）
   redis:
+    # alpine 体积小，Redis 只需要内存，不需要完整发行版
     image: redis:7-alpine
+    # 关键：监听 6385 而非默认 6379；宿主机 6379 被历史遗留 redis 容器占着，撞端口起不来
     command: ["redis-server", "--port", "6385"]
     ports:
+      # 宿主机与容器用同一端口号，后端 spring.data.redis.port=6385，两边要一起改
       - "6385:6385"
     volumes:
+      # RDB/AOF 落盘目录；重启后黑名单与限流计数不必重建，但缓存本身丢了也无所谓
       - redis-data:/data
 
+  # RabbitMQ：只承担一件事——把「发验证码邮件」异步化，后端投递、MailQueueListener 消费
   rabbitmq:
+    # management 版自带 15672 控制台，排查队列积压比纯命令行直观
     image: rabbitmq:3-management
     environment:
+      # 不能用默认 guest：guest 只允许回环登录，容器网络里访问会被拒
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-admin}
+      # 演示用默认密码；对外暴露前必须用 .env 的 RABBITMQ_PASSWORD 覆盖
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-admin123}
     ports:
+      # AMQP 协议端口，对应后端 spring.rabbitmq.port
       - "5672:5672"
+      # Web 管理台端口，仅浏览器排障用，业务不依赖
       - "15672:15672"
     volumes:
+      # mnesia 数据目录：队列与消息定义都在这里；换个 hostname 就会认不得旧队列
       - rabbitmq-data:/var/lib/rabbitmq
 
+  # MinIO：S3 兼容对象存储，存帖子图片、头像、在线图书馆的 PDF/EPUB 文件
   minio:
+    # 官方镜像只有 latest 一个 tag，属已知风险：升级后行为变化要重新验证
     image: minio/minio:latest
+    # 9000 是 S3 API（后端 SDK 用），9001 是 Web 控制台，两个端口都要留
     command: server /data --console-address ":9001"
+    # 与后端 minio 配置对应；SDK 侧用的是 accessKey/secretKey 这套同名字段
     environment:
+      # 默认 minio，仅演示；生产要换成强口令
       MINIO_ROOT_USER: ${MINIO_USERNAME:-minio}
+      # 默认 password 长度 8 位，正好是 MinIO 的最小要求，再短会启动失败
       MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-password}
     ports:
+      # S3 API：后端上传/读取对象走它
       - "9000:9000"
+      # 控制台：手工确认 bucket（study / avatar / test）和对象时用
       - "9001:9001"
     volumes:
+      # 对象数据落盘；不挂卷则容器重启后图片和电子书全丢，帖子正文里的 img 链接会 404
       - minio-data:/data
 
+# 命名卷声明：下面四个名称与上面 volumes 冒号左侧一一对应，缺一个 compose 就会报未定义
 volumes:
+  # MySQL 数据目录（库 test 的全部表与数据）
   mysql-data:
+  # Redis 持久化文件（RDB 快照 / AOF）
   redis-data:
+  # RabbitMQ 的 mnesia 数据库
   rabbitmq-data:
+  # MinIO 对象存储根目录
   minio-data:

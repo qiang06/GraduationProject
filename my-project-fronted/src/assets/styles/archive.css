@@ -5,84 +5,101 @@
  * 视觉要点：米白纸底、等宽编号、发丝分隔线、大字标题 + 小字说明，零投影。
  * 命名约定：.arc-* 是全局基座类（本文件），页面私有样式写在组件的 scoped 里，
  *          一律用 .lib-* 前缀，避免和 Element Plus / 论坛现有样式撞名。
+ * 引入方式：main.js 里 import 一次，是非 scoped 的全局样式，所以这里每条选择器都
+ *          会作用于全站；改类名之前先全仓搜 .arc- 的引用点（LibraryList / LibraryDetail /
+ *          LibraryReader / NoticeList / ScheduleView 等校园服务页面都依赖它）。
+ * 变量契约：颜色、字号、间距、圆角、动效统一走 :root 上的 --arc-* 令牌，页面里不再写死色值，
+ *          因为深色模式（html.dark）只覆盖颜色那一组，写死就会在夜间漏出浅色块。
+ * 已知坑：① .arc-shell 的纸底要靠 .el-scrollbar__view 被 flex 撑开，否则滚动区底部会露灰；
+ *        ② 组件 scoped 样式优先级低于本文件，页面要覆盖 .arc-* 得用 :deep() 或提高权重。
  * ========================================================================= */
 
+/* 设计令牌（Design Token）：全站样式真源，取值照设计规范 §11 抄来。
+ * 这里只放跨页面复用的量，页面专用变量留在组件 scoped 内；深色模式只覆盖颜色组，
+ * 布局/字号/间距故意不重复声明，避免两套值随时间漂移。 */
 :root {
     /* ---- 布局（浅色/深色共用） ---- */
     --arc-container-max: 760px;     /* 内容栏最大宽度，宽屏居中 */
     --arc-container-pad: 24px;      /* 窄屏最小左右留白 */
 
     /* ---- 色：浅色 ---- */
-    --arc-bg: #F4F3EF;
-    --arc-surface: #FDFCFA;
-    --arc-milk: #FEFDF8;
-    --arc-paper: #FAF8F4;
-    --arc-ink: #181818;
-    --arc-ink-2: #646B62;
-    --arc-ink-3: #8A8F88;
-    --arc-hair: #D8DBD5;
-    --arc-hair-strong: #B9BDB6;
+    --arc-bg: #F4F3EF;              /* 页面纸底（米白偏暖）：不用纯白，减少长文阅读的刺眼感 */
+    --arc-surface: #FDFCFA;         /* 卡片/面板底，比纸底亮一档：用明度分层代替投影 */
+    --arc-milk: #FEFDF8;            /* 反白文字色（实心墨块上的字），比纯白柔和 */
+    --arc-paper: #FAF8F4;           /* 书页/阅读区底，明度夹在 bg 与 surface 之间 */
+    --arc-ink: #181818;             /* 主墨色：标题、正文、实心按钮底；不用纯黑以免边缘过锐 */
+    --arc-ink-2: #646B62;           /* 次级文字：元信息与说明，带轻微灰绿倾向 */
+    --arc-ink-3: #8A8F88;           /* 三级文字：序号、占位、禁用态，已接近对比度下限 */
+    --arc-hair: #D8DBD5;            /* 发丝线：1px 表格线、区块分隔 */
+    --arc-hair-strong: #B9BDB6;     /* 加重描边：outline 按钮边框等「需要看得见」的边界 */
 
     /* ---- 色：阅读态（独立一组，不回用上面的 bg/ink） ---- */
-    --arc-read-bg: #F6F5EF;
-    --arc-read-ink: #30352F;
-    --arc-read-ink-2: #777A74;
+    --arc-read-bg: #F6F5EF;         /* 阅读器底：比纸底更偏黄，模拟纸书，且不随页面 bg 改动而变 */
+    --arc-read-ink: #30352F;        /* 阅读正文色：比 --arc-ink 浅，长段落不刺眼 */
+    --arc-read-ink-2: #777A74;      /* 阅读态次要文字：页码、章节名 */
 
     /* ---- 字体 ---- */
-    --arc-font-code: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-    --arc-font-display: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
-    --arc-font-reading: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    --arc-font-code: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; /* 等宽族：编号/规格表头/页码，第一个是系统等宽关键字，后面按平台兜底 */
+    --arc-font-display: -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; /* 界面字体：中文依次降级苹方→思源黑体→雅黑，防止 Linux 上界面变宋体 */
+    --arc-font-reading: "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif; /* 阅读字体：只给长段落用，衬线提升可读性，缺字时退到系统 serif */
 
     /* ---- 字号阶梯 ---- */
-    --arc-fs-code: 9px;
-    --arc-fs-micro: 10px;
-    --arc-fs-cap: 11px;
-    --arc-fs-note: 12px;
-    --arc-fs-body: 13px;
-    --arc-fs-base: 14px;
-    --arc-fs-lead: 15px;
-    --arc-fs-section: 18px;
-    --arc-fs-title: 23px;
-    --arc-fs-hero: 24px;
+    /* 9→24px 共 10 级：档案册风格靠小字 + 大留白，而不是把字放大堆视觉 */
+    --arc-fs-code: 9px;             /* 等宽编号（01 / CATALOG），最小一级 */
+    --arc-fs-micro: 10px;           /* 极小标注，留给徽标/角标 */
+    --arc-fs-cap: 11px;             /* 大写说明文字（页码 01 / 02） */
+    --arc-fs-note: 12px;            /* 注释与次要说明，主标题下面那一行 */
+    --arc-fs-body: 13px;            /* 控件与表格正文：按钮、chip、dd */
+    --arc-fs-base: 14px;            /* 基础正文，行尾箭头字号也用它 */
+    --arc-fs-lead: 15px;            /* 书目行标题，比正文重一档 */
+    --arc-fs-section: 18px;         /* 分区标题（.arc-section__title） */
+    --arc-fs-title: 23px;           /* 页面主标题（.arc-h1） */
+    --arc-fs-hero: 24px;            /* 首屏大标题，留给详情页封面区 */
 
     /* ---- 间距 ---- */
-    --arc-gap-2: 7px;
-    --arc-gap-3: 9px;
-    --arc-gap-4: 12px;
-    --arc-gap-5: 16px;
-    --arc-gap-6: 24px;
+    /* 只有 5 档，且都不是常用整数：设计稿按 1px 基准算出的光学间距，别随手改成 8/16 这种值 */
+    --arc-gap-2: 7px;               /* 最小间距：紧贴元素之间的缝 */
+    --arc-gap-3: 9px;               /* 行内元素间距（分区头的圆点与编号） */
+    --arc-gap-4: 12px;              /* 中档间距 */
+    --arc-gap-5: 16px;              /* 换行间距；窄屏左右留白也复用它（见 767px 断点） */
+    --arc-gap-6: 24px;              /* 大间距：区块之间 */
 
     /* ---- 圆角 ---- */
-    --arc-r-panel: 4px;
-    --arc-r-cover: 3px;
-    --arc-r-pill: 100px;
+    /* 档案册风格几乎没有圆角，最大 4px；胶囊只给图标按钮的圆形悬停底 */
+    --arc-r-panel: 4px;             /* 面板/卡片圆角上限 */
+    --arc-r-cover: 3px;             /* 封面缩略图、页头方块标记 */
+    --arc-r-pill: 100px;            /* 胶囊：用足够大的圆角值表示「完全圆头」 */
 
     /* ---- 动效 ---- */
-    --arc-t-contact: 120ms;
-    --arc-t-exit: 320ms;
-    --arc-t-enter: 420ms;
-    --arc-ease: cubic-bezier(.215, .61, .355, 1);
-    --arc-ease-settle: cubic-bezier(.2, 1.08, .34, 1);
+    /* 三档时长：接触反馈最短、入场最长；prefers-reduced-motion 下统一置 none（见文件末尾） */
+    --arc-t-contact: 120ms;         /* hover/focus 等「接触」反馈，快到感觉不到延迟 */
+    --arc-t-exit: 320ms;            /* 元素退出 */
+    --arc-t-enter: 420ms;           /* 元素入场，慢一点让位移看起来稳 */
+    --arc-ease: cubic-bezier(.215, .61, .355, 1); /* 标准缓出（Material decelerate），全站默认 */
+    --arc-ease-settle: cubic-bezier(.2, 1.08, .34, 1); /* 轻微回弹，用于「落位」类动画 */
 
     /* ---- 网格 ---- */
-    --arc-grid: 48px;
-    --arc-grid-inset: 24px;
+    --arc-grid: 48px;               /* 纸底网格边长 */
+    --arc-grid-inset: 24px;         /* 网格起始偏移：竖线不从最左侧压线起算 */
 }
 
+/* 深色模式：Vue 侧靠 html.dark 类切换（配合 Element Plus 暗色变量）。
+ * 这里只重新声明颜色，其余令牌继承 :root；--arc-milk 在深色下反转为浅色，
+ * 因为它是「实心墨块上的文字」，而墨块本身在深色下变成浅色块。 */
 html.dark {
-    --arc-bg: #191919;
-    --arc-surface: #242424;
-    --arc-milk: #F6F6F6;
-    --arc-paper: #2D2D2D;
-    --arc-ink: #F2F2F2;
-    --arc-ink-2: #B7B7B7;
-    --arc-ink-3: #8A8F88;
-    --arc-hair: #3C3C3C;
-    --arc-hair-strong: #7A7A7A;
+    --arc-bg: #191919;              /* 深色纸底：接近 #1A1A1A，和 Element Plus 暗色底对齐，避免接缝 */
+    --arc-surface: #242424;         /* 深色面板：比底色亮一档，维持「亮色层级」的逻辑 */
+    --arc-milk: #F6F6F6;            /* 反白文字反转为近白：与 --arc-ink 互换角色 */
+    --arc-paper: #2D2D2D;           /* 深色书页底 */
+    --arc-ink: #F2F2F2;             /* 主墨色反转为近白，不用纯白以免大标题发光 */
+    --arc-ink-2: #B7B7B7;           /* 次级文字 */
+    --arc-ink-3: #8A8F88;           /* 三级文字沿用浅色值：#191919 上对比度仍够，故不再调 */
+    --arc-hair: #3C3C3C;            /* 深色发丝线：靠明度差而非亮度取胜，才不显脏 */
+    --arc-hair-strong: #7A7A7A;     /* 深色加重描边 */
 
-    --arc-read-bg: #191919;
-    --arc-read-ink: #CBCBCB;
-    --arc-read-ink-2: #9A9A9A;
+    --arc-read-bg: #191919;         /* 阅读器底色与页面一致，翻进阅读页不闪白 */
+    --arc-read-ink: #CBCBCB;        /* 深色阅读正文：不放到纯白，减少眩光 */
+    --arc-read-ink-2: #9A9A9A;      /* 深色阅读次要文字 */
 }
 
 /* ---------------------------------------------------------------------------
@@ -91,566 +108,644 @@ html.dark {
  * .arc-shell 是最外层满宽容器，负责铺纸底色 + 网格（IndexView 的内容区默认是 #f7f8fa，
  * 和米白纸底冲突，所以每个 archive 页面都要自带 .arc-shell）。
  * ------------------------------------------------------------------------ */
+/* 最外层满宽容器：只负责铺纸底、裁剪网格溢出，不限制宽度（居中的活交给 .arc-page）。
+ * overflow:hidden 是必须的 —— .arc-backdrop 用 inset:0 绝对定位，否则移动端会撑出横向滚动条 */
 .arc-shell {
-    position: relative;
-    box-sizing: border-box;
-    min-height: 100%;
-    background: var(--arc-bg);
-    overflow: hidden;
+    position: relative;             /* 给内部绝对定位的 .arc-backdrop 提供定位参照 */
+    box-sizing: border-box;         /* 让 min-height 把边框算进去，避免 1px 误差引出滚动条 */
+    min-height: 100%;               /* 撑满父级高度，保证短内容页面纸底也铺到底 */
+    background: var(--arc-bg);      /* 纸底：全站唯一的底面颜色，不在此处叠渐变 */
+    overflow: hidden;               /* 裁掉网格与装饰十字的溢出，防止横向滚动 */
 }
 
 /* IndexView 的 .el-scrollbar__view 高度是 auto，.arc-shell 的 min-height:100% 会算成 0，
  * 结果纸底只铺到内容末尾，下面露出一条 #f7f8fa。用 flex 让它撑满右侧滚动区。 */
 .el-scrollbar__view:has(> .arc-shell) {
-    display: flex;
-    flex-direction: column;
-    min-height: 100%;
+    display: flex;                  /* 改成纵向 flex，子项才能吃到 flex:1 的高度 */
+    flex-direction: column;         /* 竖排：只有一个子项时等价于块级，但语义更明确 */
+    min-height: 100%;               /* 让滚动视图自身先具备完整高度，子项百分比才有基准 */
 }
 
 .el-scrollbar__view:has(> .arc-shell) > .arc-shell {
-    flex: 1 0 auto;
+    flex: 1 0 auto;                 /* 1=可生长，0=不被压缩，auto=以内容为最小高度：纸底永远铺满 */
 }
 
+/* 内容栏本体：宽屏居中，窄屏靠左右 padding 留白；不用 margin 自动居中以外的技巧，
+ * 页面里再套 max-width 会把 760px 二次压缩，导致 tablet 宽度下两侧空白异常大 */
 .arc-page {
-    position: relative;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: var(--arc-container-max);
-    margin-inline: auto;
-    padding: 30px var(--arc-container-pad) 26px;
-    font-family: var(--arc-font-display);
-    color: var(--arc-ink);
-    -webkit-font-smoothing: antialiased;
+    position: relative;             /* 作为页面内绝对定位元素（网格/十字）的参照系 */
+    box-sizing: border-box;         /* padding 计入宽度，配合 max-width 不产生溢出 */
+    width: 100%;                    /* 窄屏下占满 shell */
+    max-width: var(--arc-container-max); /* 宽屏上限 760px：单栏阅读的最舒适行长 */
+    margin-inline: auto;            /* 水平居中；用逻辑属性同时兼容 RTL */
+    padding: 30px var(--arc-container-pad) 26px; /* 上 30、左右 24、下 26：底部略小，视觉更贴底 */
+    font-family: var(--arc-font-display); /* 界面字体在容器上继承下去，子元素不再重复声明 */
+    color: var(--arc-ink);          /* 默认文字色，深色模式自动跟随变量 */
+    -webkit-font-smoothing: antialiased; /* macOS 上细笔画更清晰，否则 9~12px 的小字发虚 */
 }
 
 /* 48px 纸底网格。只做纹理，不抢内容，所以透明度压到 4.5%。 */
 .arc-backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
+    position: absolute;             /* 铺满 .arc-page，不参与文档流 */
+    inset: 0;                       /* 上下左右同时为 0，等价于 width/height 100% 但更省行 */
+    z-index: 0;                     /* 压在最底层，内容由下面那条 :not() 规则抬高 */
+    pointer-events: none;           /* 纯装饰层，绝不能挡住点击/选中文本 */
     background:
-        linear-gradient(to right, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%,
-        linear-gradient(to bottom, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid);
+        linear-gradient(to right, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%, /* 竖线：0.5px 色带靠 background-size 重复，比 border 更细腻 */
+        linear-gradient(to bottom, rgba(24, 24, 24, .045) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid); /* 横线：整体下移 inset，让首行不被页头压住 */
 }
 
 html.dark .arc-backdrop {
     background:
-        linear-gradient(to right, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%,
-        linear-gradient(to bottom, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid);
+        linear-gradient(to right, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) 0 0 / var(--arc-grid) 100%, /* 深色下改浅色墨条，透明度略升到 5% 才看得见 */
+        linear-gradient(to bottom, rgba(242, 242, 242, .05) 0 .5px, transparent .5px 100%) var(--arc-grid-inset) 0 / 100% var(--arc-grid); /* 横线参数与浅色完全对称，只换颜色 */
 }
 
+/* 除网格底以外的一级子元素统一抬到 z-index:1。
+ * 用 :not() 而不是给每个子元素加类，页面模板就不必关心层级，也不会漏掉新增区块 */
 .arc-page > :not(.arc-backdrop) {
-    position: relative;
-    z-index: 1;
+    position: relative;             /* 建立自己的层叠上下文，z-index 才生效 */
+    z-index: 1;                     /* 高于 .arc-backdrop 的 0，内容始终在纹理之上 */
 }
 
 /* 套准十字（可选装饰，放在 .arc-page 外的两侧留白里） */
 .arc-reg {
-    position: absolute;
-    top: 60px;
-    width: 7px;
+    position: absolute;             /* 相对 .arc-page 定位在左右留白中 */
+    top: 60px;                      /* 与页头第一行大致齐平，不抢标题视线 */
+    width: 7px;                     /* 被子元素（伪元素）撑开前的基准尺寸 */
     height: 7px;
-    opacity: .15;
-    pointer-events: none;
+    opacity: .15;                   /* 极淡：装饰线一旦被「看见」就变成干扰 */
+    pointer-events: none;           /* 装饰层不接收鼠标事件 */
 }
 
+/* 十字的两根线用伪元素画，省掉两个额外标签；
+ * 0.5px 的宽高在高 DPI 屏上是真实半像素，低 DPI 会被渲染成 1px 的淡线，可以接受 */
 .arc-reg::before,
 .arc-reg::after {
-    content: '';
-    position: absolute;
-    background: var(--arc-ink);
+    content: '';                    /* 伪元素必须有 content 才会生成盒子 */
+    position: absolute;             /* 相对 .arc-reg 的 7×7 盒子定位 */
+    background: var(--arc-ink);     /* 用主墨色，靠 opacity 统一压淡 */
 }
 
-.arc-reg::before { left: 3px; top: 0; width: .5px; height: 7px; }
-.arc-reg::after { top: 3px; left: 0; height: .5px; width: 7px; }
-.arc-reg--l { left: 21px; }
-.arc-reg--r { right: 21px; }
+.arc-reg::before { left: 3px; top: 0; width: .5px; height: 7px; } /* 竖线：居中在 7px 盒子里，偏移 3px 而非 3.5px，避免半像素模糊 */
+.arc-reg::after { top: 3px; left: 0; height: .5px; width: 7px; } /* 横线：与竖线对称，两条线交叉成十字 */
+.arc-reg--l { left: 21px; }       /* 左侧十字：落在 24px 留白的内侧，不贴屏幕边缘 */
+.arc-reg--r { right: 21px; }      /* 右侧十字：与左侧镜像 */
 
 /* ---------------------------------------------------------------------------
  * 2. 排版基元：等宽编号 / 标题 / 次要文字
+ *
+ * 这一组是「档案册」的排版词汇表：编号走等宽小字、标题走重体紧字距、说明走三级色小字。
+ * 拼版式时优先组合这些基元，不要临时改字号或字重，否则同一页会出现两种「小标题」。
+ * .arc-code 用 inline-block 是为了能加 padding（反白角标要用），放在 flex 行里也不会被拉伸。
  * ------------------------------------------------------------------------ */
+/* 等宽编号：01 / CATALOG 这类「档案标签」，全站字号最小的一级。
+ * nowrap 是刻意的 —— 编号折断换行比溢出更难看出是 bug */
 .arc-code {
-    display: inline-block;
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-code);
-    line-height: 1.35;
-    font-weight: 500;
-    letter-spacing: 1.05px;
-    text-transform: uppercase;
-    color: var(--arc-ink-2);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    display: inline-block;          /* 可设 padding（反白样式要用），又不独占一行 */
+    font-family: var(--arc-font-code); /* 等宽：数字宽度一致，列表编号才不会左右跳 */
+    font-size: var(--arc-fs-code);  /* 9px，最小一级 */
+    line-height: 1.35;              /* 小字行高相对大一点，避免上下贴太紧 */
+    font-weight: 500;               /* 半粗：9px 下 400 会糊成一团 */
+    letter-spacing: 1.05px;         /* 等宽字加宽字距，读起来像印刷编号 */
+    text-transform: uppercase;      /* 编号里的英文统一大写（catalog → CATALOG） */
+    color: var(--arc-ink-2);        /* 次级色：编号永远不该比标题更抢眼 */
+    font-variant-numeric: tabular-nums; /* 等宽数字：页码从 9 跳到 10 时宽度不变，避免抖动 */
+    white-space: nowrap;            /* 编号/英文串不换行 */
 }
 
+/* 反白编号：墨块底 + 浅色字，用于需要「盖章」感的角标 */
 .arc-code--inverse {
-    padding: 3px 6px;
-    background: var(--arc-ink);
-    color: var(--arc-milk);
+    padding: 3px 6px;               /* 横向略宽于纵向，视觉上更像印章而非方块 */
+    background: var(--arc-ink);     /* 实心墨块；深色模式下自动变浅块 */
+    color: var(--arc-milk);         /* 反白文字，同上跟随模式切换 */
 }
 
+/* 页面主标题：字距收到 -0.7px（23px 下紧排更「印刷」），行高 1.18 保证两行标题不散 */
 .arc-h1 {
-    margin: 0;
-    font-size: var(--arc-fs-title);
-    line-height: 1.18;
-    font-weight: 800;
-    letter-spacing: -.7px;
-    color: var(--arc-ink);
+    margin: 0;                      /* 清掉浏览器默认的 h1 外边距，间距交给父级 gap 控制 */
+    font-size: var(--arc-fs-title); /* 23px */
+    line-height: 1.18;              /* 紧行高：标题通常只有 1~2 行，紧一点更整 */
+    font-weight: 800;               /* 重体才能配住紧字距 */
+    letter-spacing: -.7px;          /* 负字距：大字号默认字距偏松，收一点更像标题 */
+    color: var(--arc-ink);          /* 最高对比度，唯一的视觉主锚点 */
 }
 
+/* 次要说明文字：小两号 + 三级色，用来看「读不到也没关系」的补充信息 */
 .arc-muted {
-    font-size: var(--arc-fs-note);
-    line-height: 1.6;
-    color: var(--arc-ink-3);
+    font-size: var(--arc-fs-note);  /* 12px */
+    line-height: 1.6;               /* 松行高：这类文字常多行，紧凑会糊成块 */
+    color: var(--arc-ink-3);        /* 三级色，刻意压低对比度 */
 }
 
 /* 加载骨架：一块极淡的墨色底 + 一道横向扫光，不画边框和圆角 */
 .arc-skel {
-    position: relative;
-    overflow: hidden;
-    border-radius: 2px;
-    background: rgba(24, 24, 24, .055);
+    position: relative;             /* 扫光伪元素的定位参照 */
+    overflow: hidden;               /* 扫光位移到盒外要裁掉，否则会在页面上拖出光带 */
+    border-radius: 2px;             /* 骨架只给 2px 圆角，比面板更钝，避免和真实卡片混淆 */
+    background: rgba(24, 24, 24, .055); /* 5.5% 墨色：刚好能看出「这里以后有内容」 */
 }
 
 .arc-skel::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent);
-    transform: translateX(-100%);
-    animation: arc-sweep 1.15s linear infinite;
+    content: '';                    /* 生成扫光条 */
+    position: absolute;             /* 覆盖整个骨架块 */
+    inset: 0;                       /* 与骨架同尺寸 */
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .5), transparent); /* 中间亮、两端透明的横向渐变 */
+    transform: translateX(-100%);   /* 起始位置在左侧之外，配合动画从 -100% 扫到 +100% */
+    animation: arc-sweep 1.15s linear infinite; /* 1.15s 匀速循环；linear 让扫光速度看起来恒定 */
 }
 
 @keyframes arc-sweep {
-    to { transform: translateX(100%); }
+    to { transform: translateX(100%); } /* 只写终点：起点由元素上的 -100% 决定，关键帧更短也更好读 */
 }
 
-html.dark .arc-skel { background: rgba(242, 242, 242, .08); }
+html.dark .arc-skel { background: rgba(242, 242, 242, .08); } /* 深色下换浅色墨；透明度提到 8%，否则在 #191919 上几乎看不见 */
 
+/* 空态文案：上下留白比左右大，让「什么都没有」看起来是设计好的留白 */
 .arc-empty {
-    padding: 34px 0 30px;
-    text-align: center;
-    font-size: var(--arc-fs-body);
-    color: var(--arc-ink-3);
+    padding: 34px 0 30px;           /* 上 34 下 30：视觉重心略偏下，和列表的行距对齐 */
+    text-align: center;             /* 居中的一句话比左对齐更像「状态」而不是「内容」 */
+    font-size: var(--arc-fs-body);  /* 13px，与列表正文同号，切换时不跳 */
+    color: var(--arc-ink-3);        /* 三级色：空态不该抢注意力 */
 }
 
+/* 列表结束提示：紧跟在最后一行的下方，靠 8px 间距表明「属于列表」而不是独立区块 */
 .arc-end {
-    margin-top: 8px;
-    text-align: center;
-    font-size: var(--arc-fs-note);
-    color: var(--arc-ink-3);
+    margin-top: 8px;                /* 比常规区块间距小，形成归属关系 */
+    text-align: center;             /* 居中收尾，与 .arc-empty 一致 */
+    font-size: var(--arc-fs-note);  /* 12px，比正文轻 */
+    color: var(--arc-ink-3);        /* 三级色 */
 }
 
 /* 1px 发丝线 */
 .arc-rule {
-    height: 1px;
-    background: var(--arc-hair);
+    height: 1px;                    /* 用高度而不是 border：块级元素里更容易控制位置 */
+    background: var(--arc-hair);    /* 发丝色，深色模式自动跟随 */
 }
 
 /* 1px 进度轨 + 2px 墨条（详情页/阅读器共用） */
 .arc-track {
-    position: relative;
-    flex: 1;
-    height: 1px;
-    background: var(--arc-hair);
+    position: relative;             /* 墨条绝对定位的参照 */
+    flex: 1;                        /* 放在 flex 行里吃掉剩余宽度（左侧常有文字标签） */
+    height: 1px;                    /* 轨道只有 1px，视觉上是「一条线」而不是「一个条」 */
+    background: var(--arc-hair);    /* 轨道底色 */
 }
 
 .arc-track > i {
-    position: absolute;
-    left: 0;
-    top: -.5px;
-    height: 2px;
-    background: var(--arc-ink);
+    position: absolute;             /* 脱离文档流，按百分比宽度铺在轨道上 */
+    left: 0;                        /* 从轨道左端起算 */
+    top: -.5px;                     /* 上移半像素：2px 高的墨条才能以 1px 轨道为中心 */
+    height: 2px;                    /* 比轨道高一倍，进度部分因此更醒目 */
+    background: var(--arc-ink);     /* 墨色：进度用主色，轨道用发丝色 */
 }
 
 /* ---------------------------------------------------------------------------
  * 3. 页头：黑色方块标记 + 大字标题 + 等宽副标题
  * ------------------------------------------------------------------------ */
+/* 页头：标记与文字顶部对齐（不是居中），因为标题可能折成两行 */
 .arc-pagehead {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
+    display: flex;                  /* 标记 + 文本块横向排列 */
+    align-items: flex-start;        /* 顶部对齐：标题多行时标记仍贴在首行 */
+    gap: 10px;                      /* 标记与文本的间距，比 --arc-gap-3 略宽一点更透气 */
 }
 
+/* 方块标记：26×26 的实心墨块，里面放 1~2 个等宽字符（如 「LIB」） */
 .arc-pagehead__mark {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 26px;
+    display: grid;                  /* grid + place-items 是最短的水平垂直居中写法 */
+    place-items: center;            /* 行内列内都居中，等价于两层 align/justify */
+    flex: none;                     /* 不参与伸缩：绝不允许被标题挤扁 */
+    width: 26px;                    /* 与 23px 标题的行高接近，视觉同高 */
     height: 26px;
-    border-radius: var(--arc-r-cover);
-    background: var(--arc-ink);
-    color: var(--arc-milk);
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-cap);
-    font-weight: 700;
+    border-radius: var(--arc-r-cover); /* 3px：方块带一点点圆角，比直角柔和 */
+    background: var(--arc-ink);     /* 实心墨块 */
+    color: var(--arc-milk);         /* 块内文字反白 */
+    font-family: var(--arc-font-code); /* 等宽：两个字母的标记宽度稳定 */
+    font-size: var(--arc-fs-cap);   /* 11px，块内文字不能贴边 */
+    font-weight: 700;               /* 小字重体，保证反白后仍清晰 */
 }
 
-.arc-pagehead__body { min-width: 0; }
-.arc-pagehead__code { margin-top: 3px; }
+.arc-pagehead__body { min-width: 0; } /* 关键：flex 子项默认 min-width:auto，长标题不会省略号截断，置 0 才能生效 */
+.arc-pagehead__code { margin-top: 3px; } /* 副标题与主标题之间 3px：比行距紧，表明二者是一组 */
 
 /* ---------------------------------------------------------------------------
  * 4. 分区头：01 / CATALOG ——— · ＋ 标题 ＋ 说明
  * ------------------------------------------------------------------------ */
-.arc-section { margin-top: 18px; }
+.arc-section { margin-top: 18px; } /* 分区之间 18px：小于 --arc-gap-6，避免页面被切成互相无关的块 */
 
+/* 分区头一行：编号 + 说明 + 右侧自动延伸的横线，横线把视线引到右端 */
 .arc-section__head {
-    display: flex;
-    align-items: center;
-    gap: 9px;
+    display: flex;                  /* 单行排布，横线靠 flex:1 吃掉剩余空间 */
+    align-items: center;            /* 小字与 0.5px 线垂直居中对齐 */
+    gap: 9px;                       /* 各元素等距，避免手动 margin 叠加出错 */
 }
 
 .arc-section__rule {
-    flex: 1;
-    height: 1px;
-    margin-right: 5px;
-    background: var(--arc-hair);
+    flex: 1;                        /* 占满剩余宽度：这就是「横线拉到右端」的实现 */
+    height: 1px;                    /* 发丝线高度 */
+    margin-right: 5px;              /* 与右侧圆点之间留 5px，否则线会贴到点上 */
+    background: var(--arc-hair);    /* 发丝色 */
 }
 
 .arc-section__dot {
-    flex: none;
-    width: 3px;
+    flex: none;                     /* 3×3 的小点不允许被压缩，否则会消失 */
+    width: 3px;                     /* 极小的方点：像排版里的「节」标记 */
     height: 3px;
-    background: var(--arc-ink);
+    background: var(--arc-ink);     /* 墨色实心：比发丝线更重，作为行的收尾 */
 }
 
 .arc-section__title {
-    margin: 7px 0 0;
-    font-size: var(--arc-fs-section);
-    line-height: 1.25;
-    font-weight: 700;
-    letter-spacing: -.3px;
-    color: var(--arc-ink);
+    margin: 7px 0 0;                /* 只留上方 7px：与头部行贴成一组，下方由 __sub 自己带间距 */
+    font-size: var(--arc-fs-section); /* 18px，比页面标题小两档，层级清晰 */
+    line-height: 1.25;              /* 紧行高，配合重体 */
+    font-weight: 700;               /* 重体：分区标题要压得住下面的列表 */
+    letter-spacing: -.3px;          /* 轻微负字距，与 .arc-h1 风格一致 */
+    color: var(--arc-ink);          /* 主墨色 */
 }
 
 .arc-section__sub {
-    margin-top: 5px;
-    font-size: var(--arc-fs-note);
-    line-height: 1.5;
-    color: var(--arc-ink-2);
+    margin-top: 5px;                /* 5px：紧跟标题，读起来是标题的补充而不是新段落 */
+    font-size: var(--arc-fs-note);  /* 12px */
+    line-height: 1.5;               /* 中等行高：通常一到两行 */
+    color: var(--arc-ink-2);        /* 次级色：比标题弱但不至于像占位 */
 }
 
 /* ---------------------------------------------------------------------------
  * 5. 分类 chip：等宽文字 + 选中时 1.5px 下划线（不是 el-tag 圆角胶囊）
+ *
+ * 为什么不用 el-tag：胶囊加背景块在米白纸底上会连成一排色块，破坏「一条线做筛选」的版式。
+ * 选中态刻意叠「加粗 + 下划线」两个信号而不只靠颜色，色觉障碍用户也能分辨当前分类。
+ * 未选中用三级色是设计选择不是遗漏 —— 筛选器不该比内容更抢眼；hover 只到次级色，不提前泄露选中态。
  * ------------------------------------------------------------------------ */
+/* 分类筛选行：baseline 对齐而非 center —— 选中项加了粗，用 center 会让未选中的文字上下抖 */
 .arc-chips {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    margin-top: 16px;
+    display: flex;                  /* 横向排列分类项 */
+    align-items: baseline;          /* 基线对齐：字重变化时文字底边不动 */
+    gap: 16px;                      /* 分类之间 16px，够手指点中又不显散 */
+    margin-top: 16px;               /* 与上方分区说明拉开一档 */
 }
 
+/* 单个未选中分类：只靠颜色区分状态，不加背景块（背景块会破坏纸底的通透感） */
 .arc-chip {
-    position: relative;
-    padding-bottom: 4px;
-    font-size: var(--arc-fs-body);
-    color: var(--arc-ink-3);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color var(--arc-t-contact) var(--arc-ease);
+    position: relative;             /* 选中下划线（::after）的定位参照 */
+    padding-bottom: 4px;            /* 给下划线预留位置，避免它压到下一行 */
+    font-size: var(--arc-fs-body);  /* 13px，与控件正文同号 */
+    color: var(--arc-ink-3);        /* 未选中用三级色：弱化，把注意力留给选中项 */
+    white-space: nowrap;            /* 分类名不折行，窄屏交给 flex-wrap 换行 */
+    cursor: pointer;                /* 可点：明确可点击 */
+    transition: color var(--arc-t-contact) var(--arc-ease); /* 只过渡颜色，避免布局属性参与动画 */
 }
 
-.arc-chip:hover { color: var(--arc-ink-2); }
+.arc-chip:hover { color: var(--arc-ink-2); } /* hover 提到次级色：给出反馈但不到「选中」的强度 */
 
 .arc-chip.on {
-    color: var(--arc-ink);
-    font-weight: 600;
+    color: var(--arc-ink);          /* 选中用主墨色，唯一最高对比 */
+    font-weight: 600;               /* 加粗：色差之外多一层冗余信号，弱视也能分辨 */
 }
 
 .arc-chip.on::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 1.5px;
-    background: var(--arc-ink);
+    content: '';                    /* 生成下划线 */
+    position: absolute;             /* 相对 chip 定位，随文字宽度自适应 */
+    left: 0;                        /* 与文字左端对齐 */
+    right: 0;                       /* 与文字右端对齐：宽度天然等于文字宽度 */
+    bottom: 0;                      /* 贴在 padding-bottom 预留的位置上 */
+    height: 1.5px;                  /* 1.5px 而非 1px：选中标识要比发丝线更醒目 */
+    background: var(--arc-ink);     /* 墨色下划线 */
 }
 
+/* 右侧总数：用 margin-left:auto 推到行尾，窄屏换行后由 767px 断点取消 */
 .arc-chips__count {
-    margin-left: auto;
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-code);
-    letter-spacing: 1.05px;
-    color: var(--arc-ink-3);
+    margin-left: auto;              /* 把计数推到最右，形成「筛选在左、总数在右」的版式 */
+    font-family: var(--arc-font-code); /* 等宽：数字变化不引起左右位移 */
+    font-size: var(--arc-fs-code);  /* 9px，和编号同级，不参与主视觉 */
+    letter-spacing: 1.05px;         /* 与 .arc-code 一致的字距，形成同一视觉族 */
+    color: var(--arc-ink-3);        /* 三级色 */
 }
 
 /* ---------------------------------------------------------------------------
  * 6. 书目行：编号列 | 标题+元信息 | 行尾箭头
  * ≥1100px 时编号列放宽到 120px（01 §10），兜底 74px。
+ *
+ * 用 grid 固定三列而不是 flex：flex 下列宽由内容决定，标题长短会让编号列左右跳，几十行叠起来非常明显。
+ * 中间列是 1fr，标题必须自己 overflow:hidden + nowrap，否则长标题会把 1fr 撑破、整行横向溢出。
+ * 行间距交给 padding 而不是 line-height：一行里其实有标题和元信息两块文字，line-height 只能控单行。
  * ------------------------------------------------------------------------ */
 /* 首行也需要一条上限：档案册的表格是「框住」的，缺了它第一行会飘在分区说明下面 */
+/* 行容器：边框画在容器上而不是每行上，这样「首行上边线 + 末行下边线」不会重复变粗 */
 .arc-rows {
-    margin-top: 4px;
-    border-top: 1px solid var(--arc-hair);
+    margin-top: 4px;                /* 4px：紧贴分区说明，形成「说明 → 表格」的连读 */
+    border-top: 1px solid var(--arc-hair); /* 首行上边线：把列表「框住」 */
 }
 
+/* 单行书目：三列网格（编号 / 正文 / 箭头），列宽固定两端，中间自适应 */
 .arc-row {
-    display: grid;
-    grid-template-columns: 74px 1fr 16px;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--arc-hair);
-    cursor: pointer;
-    transition: background var(--arc-t-contact) var(--arc-ease);
+    display: grid;                  /* grid 而不是 flex：三列宽度可控，不会因内容长短互相挤压 */
+    grid-template-columns: 74px 1fr 16px; /* 编号列 74px（宽屏改 120px）、正文吃掉剩余、箭头 16px */
+    align-items: center;            /* 单行内垂直居中；正文可能两行，居中比顶部对齐更整齐 */
+    gap: 10px;                      /* 列间距 */
+    padding: 11px 0;                /* 上下 11px 形成行高；左右不出边线，让分隔线贯通 */
+    border-bottom: 1px solid var(--arc-hair); /* 每行一条下边线，最后一行由它收尾 */
+    cursor: pointer;                /* 整行可点：点击热区远大于标题文字 */
+    transition: background var(--arc-t-contact) var(--arc-ease); /* 只过渡背景色，避免触发重排 */
 }
 
-.arc-row:hover { background: rgba(24, 24, 24, .022); }
-html.dark .arc-row:hover { background: rgba(242, 242, 242, .04); }
+.arc-row:hover { background: rgba(24, 24, 24, .022); } /* 浅色 hover：2.2% 墨色，能看见但不刺眼 */
+html.dark .arc-row:hover { background: rgba(242, 242, 242, .04); } /* 深色 hover 要更高透明度：深底上低透明度几乎不可见 */
 
+/* 键盘焦点：用 outline 而不是背景色，保证和 hover 有明确区别（outline 不占空间，不会跳行） */
 .arc-row:focus-visible {
-    outline: 1px solid var(--arc-ink);
-    outline-offset: 2px;
+    outline: 1px solid var(--arc-ink); /* 墨色 1px 描边 */
+    outline-offset: 2px;            /* 外扩 2px，避免描边糊住文字或分隔线 */
 }
 
+/* 编号列：竖排（编号一行、状态一行），min-width:0 允许内部文字省略 */
 .arc-row__code {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
+    display: flex;                  /* 竖向排列编号与状态标签 */
+    flex-direction: column;         /* 上下堆叠 */
+    gap: 3px;                       /* 两行之间 3px：同属一个信息块，要贴紧 */
+    min-width: 0;                   /* 允许子项收缩，否则长状态文字会把 74px 列撑开 */
 }
 
+/* 行标题：单行显示 + 省略号，保证每行高度一致（多行会破坏「档案册」的节奏） */
 .arc-row__title {
-    overflow: hidden;
-    font-size: var(--arc-fs-lead);
-    font-weight: 600;
-    line-height: 1.35;
-    color: var(--arc-ink);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow: hidden;               /* 配合 ellipsis 使用 */
+    font-size: var(--arc-fs-lead);  /* 15px：比正文重一档，是每行的主信息 */
+    font-weight: 600;               /* 半粗，避免和 .arc-h1 抢层级 */
+    line-height: 1.35;              /* 单行文本的小行高，行高会参与行盒高度计算 */
+    color: var(--arc-ink);          /* 主墨色 */
+    text-overflow: ellipsis;        /* 溢出显示省略号 */
+    white-space: nowrap;            /* 不换行，省略号才有机会出现 */
 }
 
+/* hover 时给标题加下划线：和「整行可点」呼应，比改颜色更不容易被误读成新状态 */
 .arc-row:hover .arc-row__title {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+    text-decoration: underline;     /* 下划线提示可点击 */
+    text-decoration-thickness: 1px; /* 1px 发丝级，避免默认粗线把文字压沉 */
+    text-underline-offset: 3px;     /* 与文字基线拉开 3px，不与汉字笔画相连 */
 }
 
+/* 元信息行（作者 / 时间 / 大小）：同样单行省略，宽度满了优先截断它而不是标题 */
 .arc-row__meta {
-    margin-top: 4px;
-    overflow: hidden;
-    font-size: var(--arc-fs-note);
-    line-height: 1.5;
-    color: var(--arc-ink-2);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    margin-top: 4px;                /* 与标题 4px：两块信息贴成一组 */
+    overflow: hidden;               /* 配合 ellipsis */
+    font-size: var(--arc-fs-note);  /* 12px，比标题轻两档 */
+    line-height: 1.5;               /* 与 .arc-muted 一致的行高 */
+    color: var(--arc-ink-2);        /* 次级色 */
+    text-overflow: ellipsis;        /* 溢出省略 */
+    white-space: nowrap;            /* 单行 */
 }
 
 /* 元信息分隔符：用 <i>·</i>，所以不能让它继承斜体 */
 .arc-row__meta i {
-    margin: 0 6px;
-    font-style: normal;
-    color: var(--arc-ink-3);
+    margin: 0 6px;                  /* 分隔符左右各 6px，避免两个字段贴太近读成一串 */
+    font-style: normal;             /* 关键：抵消 <i> 的默认斜体，否则「·」会歪 */
+    color: var(--arc-ink-3);        /* 比元信息更淡，它是标点不是内容 */
 }
 
+/* 行尾箭头：安静地待在右列，hover 时才轻微右移 + 加深，暗示「可以进去」 */
 .arc-row__arrow {
-    font-size: var(--arc-fs-base);
-    line-height: 1;
-    color: var(--arc-ink-3);
-    text-align: right;
-    transition: transform var(--arc-t-contact) var(--arc-ease), color var(--arc-t-contact) var(--arc-ease);
+    font-size: var(--arc-fs-base);  /* 14px，箭头字符大一点才看得清 */
+    line-height: 1;                 /* 行高 1：图标位置只由 flex 居中决定，不受行高影响 */
+    color: var(--arc-ink-3);        /* 默认三级色：不抢标题 */
+    text-align: right;              /* 靠右列右端对齐 */
+    transition: transform var(--arc-t-contact) var(--arc-ease), color var(--arc-t-contact) var(--arc-ease); /* 同时过渡位移与颜色，两者同一时长才像一次动作 */
 }
 
 .arc-row:hover .arc-row__arrow {
-    transform: translateX(2px);
-    color: var(--arc-ink);
+    transform: translateX(2px);     /* 右移 2px：只有位移没有缩放，避免产生「弹跳」感 */
+    color: var(--arc-ink);          /* 提到主墨色，与标题 hover 呼应 */
 }
 
 /* 无文件、无外链：整行降透明度，但仍然可点（进去看简介） */
-.arc-row--muted { opacity: .45; }
-.arc-row--muted:hover { opacity: .8; }
+.arc-row--muted { opacity: .45; } /* 45%：仍能读清文字，但一眼看出「不可阅读」 */
+.arc-row--muted:hover { opacity: .8; } /* hover 回升：可点性不能被降透明度掩盖掉 */
 
+/* 宽屏放宽编号列：1100px 以上横向空间富裕，120px 足以放下长编号 + 状态标签 */
 @media (min-width: 1100px) {
-    .arc-row { grid-template-columns: 120px 1fr 16px; }
+    .arc-row { grid-template-columns: 120px 1fr 16px; } /* 只改第一列，中间/右列保持不变 */
 }
 
 /* ---------------------------------------------------------------------------
  * 7. 页码：‹ 01 / 02 ›，没有页码方块
+ *
+ * 档案册的页码是「页脚注」，做成方块按钮会凭空多出第二种按钮语言，和 .arc-btn 打架。
+ * 总页数刻意比当前页更淡：层级靠颜色拉，不靠字号 —— 字号一变行高就变，分页条会跟着抖。
+ * 箭头用 ‹ › 而不是 < >：等宽字体里尖括号和标签符号太像，容易被误读成占位符。
  * ------------------------------------------------------------------------ */
+/* 分页条：居中，且只占一行高度；箭头用原生 button 保键盘可访问性 */
 .arc-pager {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    margin-top: 16px;
+    display: flex;                  /* 横向排布箭头与页码 */
+    align-items: center;            /* 垂直居中，箭头与等宽数字的基线不同，只能靠 center */
+    justify-content: center;        /* 整组居中：分页是全宽区块，居中比靠右更稳 */
+    gap: 18px;                      /* 18px：比内容间距大，让左右箭头各自独立可点 */
+    margin-top: 16px;               /* 与列表末行拉开一档 */
 }
 
+/* 翻页箭头：透明底 + 无边框，靠颜色变化给反馈（档案册风格里不出现方块按钮） */
 .arc-pager__arrow {
-    padding: 4px 2px;
-    border: 0;
-    background: transparent;
-    font-family: var(--arc-font-display);
-    font-size: 15px;
-    line-height: 1;
-    color: var(--arc-ink-2);
-    cursor: pointer;
-    transition: color var(--arc-t-contact) var(--arc-ease);
+    padding: 4px 2px;               /* 上下 4px 撑出点击高度，左右 2px 保持视觉紧凑 */
+    border: 0;                      /* 清掉 button 默认边框 */
+    background: transparent;        /* 清掉 button 默认灰底 */
+    font-family: var(--arc-font-display); /* 箭头字符用界面字体，等宽字体里的 ‹ › 会偏小 */
+    font-size: 15px;                /* 15px：箭头笔画细，太小会看不见 */
+    line-height: 1;                 /* 行高 1，避免 padding 之外再撑高 */
+    color: var(--arc-ink-2);        /* 次级色：箭头是辅助控件 */
+    cursor: pointer;                /* 可点提示 */
+    transition: color var(--arc-t-contact) var(--arc-ease); /* 只过渡颜色，避免按钮高度抖动 */
 }
 
-.arc-pager__arrow:hover { color: var(--arc-ink); }
-.arc-pager__arrow[disabled] { opacity: .25; cursor: default; }
+.arc-pager__arrow:hover { color: var(--arc-ink); } /* hover 加深，给出可点反馈 */
+.arc-pager__arrow[disabled] { opacity: .25; cursor: default; } /* 禁用态：降到 25% 且换成默认光标，明确「点了没用」 */
 
+/* 当前页：等宽数字 + 字距，和 .arc-code 同一视觉族，保证翻页时宽度不跳 */
 .arc-pager__now {
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-cap);
-    letter-spacing: 1.05px;
-    color: var(--arc-ink);
+    font-family: var(--arc-font-code); /* 等宽：01 → 10 宽度一致 */
+    font-size: var(--arc-fs-cap);   /* 11px，分页不是主内容 */
+    letter-spacing: 1.05px;         /* 与编号族统一 */
+    color: var(--arc-ink);          /* 主墨色：当前页是这一行里唯一的重点 */
 }
 
+/* 总页数：比当前页更淡，形成「01 / 12」的轻重对比 */
 .arc-pager__all {
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-cap);
-    letter-spacing: 1.05px;
-    color: var(--arc-ink-3);
+    font-family: var(--arc-font-code); /* 等宽，与当前页对齐 */
+    font-size: var(--arc-fs-cap);   /* 同号，靠颜色区分层级而不是字号 */
+    letter-spacing: 1.05px;         /* 同字距 */
+    color: var(--arc-ink-3);        /* 三级色 */
 }
 
 /* ---------------------------------------------------------------------------
  * 8. 按钮：实心墨块 / 发丝描边 / 纯文字，圆角一律 2px
+ *
+ * 三个变体共享 .arc-btn 的盒模型，只覆盖颜色相关属性，所以切换变体时按钮尺寸不会跳。
+ * border 默认写成 1px transparent 就是为这个 —— 若写 border:none，描边变体会比别的矮 2px。
+ * 圆角只给 2px：档案册是「印刷品」质感，除阅读卡片外全站不使用大圆角胶囊。
+ * 全站只有这三种按钮语言，页面里不要再自己拼 el-button + 覆写样式，否则会出现第四种。
  * ------------------------------------------------------------------------ */
+/* 按钮基类：只定义盒模型与排布，颜色交给三个修饰类，避免样式互相覆盖打架。
+ * border 默认透明而不是 none —— 保证三种变体切换时高度完全不变（否则会跳 2px） */
 .arc-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 10px 18px;
-    border: 1px solid transparent;
-    border-radius: 2px;
-    background: transparent;
-    font-family: var(--arc-font-display);
-    font-size: var(--arc-fs-body);
-    font-weight: 500;
-    line-height: 1.2;
-    color: var(--arc-ink);
-    cursor: pointer;
+    display: inline-flex;           /* 行内 flex：图标 + 文字用 gap 对齐，比手动 margin 稳 */
+    align-items: center;            /* 图标与文字垂直居中 */
+    gap: 6px;                       /* 图标与文字 6px，比 --arc-gap-2 略窄，按钮内部应紧凑 */
+    padding: 10px 18px;             /* 上下 10 横向 18：横向留白更大，符合按钮的比例 */
+    border: 1px solid transparent;  /* 透明边框占位：与 outline 变体的 1px 边框对齐高度 */
+    border-radius: 2px;             /* 2px：档案册风格里按钮几乎直角 */
+    background: transparent;        /* 默认无底，由修饰类决定 */
+    font-family: var(--arc-font-display); /* 继承界面字体，不依赖浏览器默认的 button 字体 */
+    font-size: var(--arc-fs-body);  /* 13px，与控件正文同号 */
+    font-weight: 500;               /* 中粗：比正文重一点，按钮文字才像「可操作」 */
+    line-height: 1.2;               /* 紧行高，按钮内不出现半行空白 */
+    color: var(--arc-ink);          /* 文字默认墨色，实心变体会覆盖 */
+    cursor: pointer;                /* 可点提示 */
     transition: background var(--arc-t-contact) var(--arc-ease),
                 border-color var(--arc-t-contact) var(--arc-ease),
-                color var(--arc-t-contact) var(--arc-ease);
+                color var(--arc-t-contact) var(--arc-ease); /* 三条过渡同为 120ms：三种变体切换时不会出现「先变色后变底」的错位 */
 }
 
+/* 实心：主操作（保存/确认），用最高对比度表明「这里最重要」 */
 .arc-btn--solid {
-    background: var(--arc-ink);
-    color: var(--arc-milk);
+    background: var(--arc-ink);     /* 墨块底 */
+    color: var(--arc-milk);         /* 反白文字 */
 }
 
-.arc-btn--solid:hover { background: #000; }
-.arc-btn--solid:active { transform: translateY(1px); }
-html.dark .arc-btn--solid:hover { background: #FFF; color: #191919; }
+.arc-btn--solid:hover { background: #000; } /* hover 压到纯黑：比变量更深一档，给出「按下前」的预告 */
+.arc-btn--solid:active { transform: translateY(1px); } /* 按下下沉 1px：不改变尺寸的物理反馈 */
+html.dark .arc-btn--solid:hover { background: #FFF; color: #191919; } /* 深色下墨块是浅色块，hover 才需要同时反转文字色，否则白底白字 */
 
+/* 描边：次级操作（取消/查看），边框加重但仍无底色，保持纸底通透 */
 .arc-btn--outline {
-    border-color: var(--arc-hair-strong);
-    color: var(--arc-ink);
+    border-color: var(--arc-hair-strong); /* 加重发丝色描边 */
+    color: var(--arc-ink);          /* 文字保持墨色，可读性优先 */
 }
 
-.arc-btn--outline:hover { border-color: var(--arc-ink); }
+.arc-btn--outline:hover { border-color: var(--arc-ink); } /* hover 把边框提到墨色：只变边框，不引入背景块 */
 
+/* 文字按钮：三级操作（返回/更多），靠内边距缩小视觉重量 */
 .arc-btn--text {
-    padding: 4px 0;
-    font-size: var(--arc-fs-note);
-    color: var(--arc-ink-2);
+    padding: 4px 0;                 /* 去掉横向内边距：文字按钮要与相邻文字对齐，不能带盒 */
+    font-size: var(--arc-fs-note);  /* 12px，比常规按钮小一档 */
+    color: var(--arc-ink-2);        /* 次级色 */
 }
 
-.arc-btn--text:hover { color: var(--arc-ink); }
+.arc-btn--text:hover { color: var(--arc-ink); } /* hover 加深，提示可点 */
 
+/* 禁用态对所有变体统一处理：降透明度 + 禁止光标，但不改尺寸，避免布局跳动 */
 .arc-btn[disabled] {
-    opacity: .35;
-    cursor: not-allowed;
+    opacity: .35;                   /* 35%：明显不可点，仍能读出文字 */
+    cursor: not-allowed;            /* 禁止光标：比默认箭头更早给出「不行」的信号 */
 }
 
 /* 图标按钮：44/46px 方形，只用于阅读器工具栏 */
+/* 图标按钮：34px 方盒 + 胶囊圆角，hover 时出现浅底（不是描边），避免工具栏出现一堆方框 */
 .arc-iconbtn {
-    display: grid;
-    place-items: center;
-    width: 34px;
+    display: grid;                  /* grid + place-items 做双向居中，不用 line-height 技巧 */
+    place-items: center;            /* 图标字符居中 */
+    width: 34px;                    /* 34px：比 44px 的触摸标准小，桌面工具栏够用 */
     height: 34px;
-    border: 0;
-    border-radius: var(--arc-r-pill);
-    background: transparent;
-    color: var(--arc-ink);
-    cursor: pointer;
-    transition: background var(--arc-t-contact) var(--arc-ease);
+    border: 0;                      /* 清掉 button 默认边框 */
+    border-radius: var(--arc-r-pill); /* 圆形悬停底 */
+    background: transparent;        /* 默认无底 */
+    color: var(--arc-ink);          /* 图标用墨色，工具栏需要清晰可见 */
+    cursor: pointer;                /* 可点提示 */
+    transition: background var(--arc-t-contact) var(--arc-ease); /* 只过渡背景：图标本身不位移 */
 }
 
-.arc-iconbtn:hover { background: rgba(24, 24, 24, .06); }
+.arc-iconbtn:hover { background: rgba(24, 24, 24, .06); } /* 6% 墨色圆底：比按钮弱，因为它只是「悬停提示」 */
 
+/* 禁用态：颜色降级 + 透明度 + 强制透明底，防止 hover 时仍出现圆底而被误认为可点 */
 .arc-iconbtn:disabled {
-    color: var(--arc-ink-3);
-    opacity: .4;
-    cursor: not-allowed;
-    background: transparent;
+    color: var(--arc-ink-3);        /* 图标降到三级色 */
+    opacity: .4;                    /* 40%：可辨认但明确不可用（如无书签的 PDF 目录按钮） */
+    cursor: not-allowed;            /* 禁止光标 */
+    background: transparent;        /* 覆盖 hover 背景，禁用时不给任何「活着」的反馈 */
 }
 
 /* ---------------------------------------------------------------------------
  * 9. 返回条 / 元信息表（详情页用）
+ *
+ * 返回条本身只是一个 inline-flex 的小链接（箭头 + 文字），宽度由内容决定，不占满一行。
+ * 元信息用 dl/dt/dd 而不是 table：语义上是键值对不是数据表，dd 里塞长 URL 也能自然换行。
+ * 分隔线画在每一行（.arc-meta > div）的 border-bottom 上、容器本身不画框，
+ * 这样行数变化时不用特判「最后一行要不要去掉线条」。
  * ------------------------------------------------------------------------ */
+/* 返回条：行内 flex，让 ‹ 与文字基线对齐；用 inline-flex 是因为它常跟在标题行里 */
 .arc-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: var(--arc-fs-note);
-    color: var(--arc-ink-2);
-    cursor: pointer;
+    display: inline-flex;           /* 宽度由内容决定，不占满一行 */
+    align-items: center;            /* 箭头与文字居中对齐 */
+    gap: 4px;                       /* 4px：箭头与文字应贴紧，否则读成两个控件 */
+    font-size: var(--arc-fs-note);  /* 12px，返回是辅助动作，不抢标题 */
+    color: var(--arc-ink-2);        /* 次级色 */
+    cursor: pointer;                /* 可点提示 */
 }
 
-.arc-back:hover { color: var(--arc-ink); }
+.arc-back:hover { color: var(--arc-ink); } /* hover 加深到墨色 */
 
+/* 元信息表容器：用 div + dl/dt/dd 结构，表格线画在行上而不是 table 上 */
 .arc-meta {
-    margin: 10px 0 0;
+    margin: 10px 0 0;               /* 只留上方 10px：下面通常紧跟分区或正文 */
 }
 
+/* 每一行：两列网格（表头 54px + 值自适应），比 table 更容易控制省略与换行 */
 .arc-meta > div {
-    display: grid;
-    grid-template-columns: 54px 1fr;
-    gap: 10px;
-    padding: 9px 0;
-    border-bottom: 1px solid var(--arc-hair);
+    display: grid;                  /* 两列网格 */
+    grid-template-columns: 54px 1fr; /* 表头列固定 54px：规格表项目名都很短，固定宽比 auto 更齐 */
+    gap: 10px;                      /* 列间距：表头与值之间要有明显分栏感 */
+    padding: 9px 0;                 /* 上下 9px：行高由内容与 padding 共同决定 */
+    border-bottom: 1px solid var(--arc-hair); /* 行分隔线：让「表头 / 值」成对读，不会串行 */
 }
 
 /* 规格表的表头列统一走等宽小字（格式 / 大小 / 入库 / 来源），
    写成默认正文字体会和右侧值抢注意力 */
 .arc-meta dt {
-    margin: 0;
-    padding-top: 3px;
-    font-family: var(--arc-font-code);
-    font-size: var(--arc-fs-code);
-    letter-spacing: .9px;
-    color: var(--arc-ink-3);
-    white-space: nowrap;
+    margin: 0;                      /* 清掉 dl 默认缩进/外边距 */
+    padding-top: 3px;               /* 下移 3px：11px 等宽字与 13px 正文的视觉基线对齐 */
+    font-family: var(--arc-font-code); /* 等宽小字：规格表头统一走编号视觉族 */
+    font-size: var(--arc-fs-code);  /* 9px：表头只是标签，值才是内容 */
+    letter-spacing: .9px;           /* 略小于 1.05px：9px 下再宽会散 */
+    color: var(--arc-ink-3);        /* 三级色：绝不与右侧值同权重 */
+    white-space: nowrap;            /* 表头不折行，折行会破坏两列网格的对齐 */
 }
 
 .arc-meta dd {
-    margin: 0;
-    font-size: var(--arc-fs-body);
-    line-height: 1.5;
-    color: var(--arc-ink);
+    margin: 0;                      /* 清掉 dd 默认缩进，否则值会整体右移出网格 */
+    font-size: var(--arc-fs-body);  /* 13px：值是本区块的正文 */
+    line-height: 1.5;               /* 中等行高：值可能换行（如长 URL） */
+    color: var(--arc-ink);          /* 主墨色：与表头形成明确轻重对比 */
 }
 
 /* ---------------------------------------------------------------------------
  * 10. 窄屏兜底：不横向滚动、不重叠，编号列收窄
+ *
+ * 断点只留 767 与 389 两档，对应设计规范里的手机 / 小屏；不要在这里补 992、1200，
+ * 桌面端已经由 .arc-page 的 max-width 兜住，多一档就多出一片没验证过的排版。
+ * 窄屏规则只调留白、列宽和换行，不动字号 —— 小屏顺手把字调小是最常见的可读性事故。
  * ------------------------------------------------------------------------ */
+/* 767px 以下（平板竖屏 / 手机）：只收留白与换行策略，不改字号，避免小屏文字过小 */
 @media (max-width: 767px) {
     .arc-page {
-        padding: 22px var(--arc-gap-5) 20px;
+        padding: 22px var(--arc-gap-5) 20px; /* 上下收窄，左右统一用 16px —— 手机上 24px 两侧留白太浪费宽度 */
     }
 
     .arc-chips {
-        flex-wrap: wrap;
-        gap: 10px 14px;
+        flex-wrap: wrap;            /* 允许换行：分类多时宁可两行也不要横向滚动 */
+        gap: 10px 14px;             /* 行间 10px、列间 14px：换行后行距要比字高略大才不挤 */
     }
 
-    .arc-chips__count { margin-left: 0; }
+    .arc-chips__count { margin-left: 0; } /* 取消右推：换行后计数会掉到第二行行首，auto 会把它留在一个奇怪的空位 */
 }
 
+/* 389px 以下（iPhone SE 级别）：进一步收窄编号列，保证标题至少还有 ~180px */
 @media (max-width: 389px) {
-    .arc-row { grid-template-columns: 66px 1fr 14px; }
+    .arc-row { grid-template-columns: 66px 1fr 14px; } /* 74→66、16→14：只收两端固定列，中间列自然变宽 */
 
-    .arc-section__title { font-size: 16px; }
+    .arc-section__title { font-size: 16px; } /* 分区标题降 2px：18px 在 320px 宽度下容易挤成两行 */
 }
 
+/* 无障碍：系统开启「减少动效」时，把 hover/状态过渡全部关掉（页面切换类动画不在此文件的管辖内） */
 @media (prefers-reduced-motion: reduce) {
     .arc-row,
     .arc-row__arrow,
     .arc-chip,
     .arc-btn {
-        transition: none;
+        transition: none;           /* 直接取消过渡：动效敏感人群会出现眩晕/不适 */
     }
 }
