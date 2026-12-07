@@ -42,12 +42,13 @@ import com.myproject.mapper.TopicTypeMapper;
 import com.myproject.service.AccountDetailsService;
 import com.myproject.service.AccountPrivacyService;
 import com.myproject.service.TopicPostService;
-// 工具类：常量定义、正文摘要与白名单清洗、限流计数、Redis 缓存读写。
+// 工具类：常量定义、正文摘要与白名单清洗、敏感词过滤、限流计数、Redis 缓存读写。
 import com.myproject.utils.Const;
 import com.myproject.utils.ContentPreview;
 import com.myproject.utils.ContentSanitizer;
 import com.myproject.utils.FlowUtils;
 import com.myproject.utils.RedisCacheUtils;
+import com.myproject.utils.SensitiveWordFilter;
 // 框架与第三方：@Resource 注入、jsoup 的无标签清洗、Redis 字符串模板、@Service 与声明式事务。
 import jakarta.annotation.Resource;
 import org.jsoup.Jsoup;
@@ -153,13 +154,17 @@ public class TopicPostServiceImpl extends ServiceImpl<TopicMapper, Topic> implem
     @Resource
     FlowUtils flow;
 
+    /** 敏感词过滤：发帖/编辑入库前过一遍词表，命中就拒绝（内容合规的第一道闸） */
+    @Resource
+    SensitiveWordFilter sensitiveWordFilter;
+
     /** 原生 Redis 模板：本类实际没有直接用到（缓存全走 cacheUtils），保留原声明不做无谓结构变更 */
     @Resource
     StringRedisTemplate stringRedisTemplate;
 
     /**
      * 发布新帖。
-     * <p>顺序固定为：分类校验 → 封禁/禁言 → 频率限制 → 正文白名单过滤 → 落库 → 清列表缓存。
+     * <p>顺序固定为：分类校验 → 封禁/禁言 → 频率限制 → 敏感词 → 正文白名单过滤 → 落库 → 清列表缓存。
      * 校验全部放在过滤之前，是因为 jsoup 解析是整段文本，给注定失败的请求做消毒纯属浪费。
      *
      * @param uid 发帖人 id，由 Controller 从 JWT 解析后的 request attribute 传入
@@ -188,6 +193,12 @@ public class TopicPostServiceImpl extends ServiceImpl<TopicMapper, Topic> implem
         // limitOnceCheck 是 Redis SETNX + 过期时间，10 表示 10 秒内这个 key 只能用一次
         if (!flow.limitOnceCheck(key, 10)) {
             return "发帖过于频繁，请稍后再试";  // 前端 toast 直接展示这句，不要带技术细节
+        }
+        // 内容合规：标题和正文都要过词表（标题同样会出现在列表页，只查正文等于留后门）。
+        // 文案故意笼统，不回显命中的是哪个词 —— 回显等于告诉对方改一个字就能绕过；
+        // 命中词只进后端日志，方便管理员核查而无须翻正文。
+        if (sensitiveWordFilter.hit(vo.getTitle()) || sensitiveWordFilter.hit(vo.getContent())) {
+            return "内容含有违规信息，请修改后再发布";
         }
         // 入库前过滤：正文在前端以 v-html 渲染，不过滤等于开放存储型 XSS
         Topic topic = new Topic(null, vo.getTitle(),
@@ -329,6 +340,7 @@ public class TopicPostServiceImpl extends ServiceImpl<TopicMapper, Topic> implem
      * 编辑帖子：只有作者本人、帖子未锁定、账号未被禁言时才能改。
      * <p>用 {@code update().set(...)} 显式列出要改的列，而不是查出实体改完再 updateById：
      * 后者会把整行写回，管理员同时置顶/屏蔽时会被这次编辑覆盖掉。
+     * <p>编辑也要过敏感词：否则「先发正常内容、过几分钟再改成违规内容」就绕过了发帖那道闸。
      *
      * @param uid 当前登录用户 id
      * @param vo  帖子 id、标题、正文、分类、扩展字段
@@ -362,6 +374,10 @@ public class TopicPostServiceImpl extends ServiceImpl<TopicMapper, Topic> implem
         // 禁言是账号级写限制，与发帖接口保持同一口径，避免两个入口提示互相矛盾
         if (actor != null && actor.isMute()) {
             return "您已被禁言，无法编辑帖子";
+        }
+        // 内容合规与发帖同一套词表：编辑是「事后替换正文」的通道，不查就等于只有发帖有闸
+        if (sensitiveWordFilter.hit(vo.getTitle()) || sensitiveWordFilter.hit(vo.getContent())) {
+            return "内容含有违规信息，请修改后再保存";
         }
         // 只 set 用户能改的四列；top/locked/invisible 属于管理端，绝不能让编辑器顺手带过去
         boolean updated = this.update()

@@ -24,6 +24,7 @@ import com.myproject.utils.Const;
 import com.myproject.utils.ContentPreview;
 import com.myproject.utils.ContentSanitizer;
 import com.myproject.utils.FlowUtils;
+import com.myproject.utils.SensitiveWordFilter;
 import jakarta.annotation.Resource;
 import org.jsoup.Jsoup;
 import org.springframework.stereotype.Service;
@@ -49,8 +50,9 @@ import java.util.stream.Collectors;
  * 所以 {@code CommentPageVO.total} 是顶层条数（分页用），{@code allTotal} 才是含所有回复的总数
  * （AGENTS.md 坑 22）。
  * <p>
- * 约束：最多 {@link #MAX_DEPTH} 层；同一用户 3 秒内只能发一条；正文先经 {@code ContentSanitizer}
- * 白名单过滤再判长（纯文本 {@link #MAX_TEXT_LENGTH} 字 / HTML {@link #MAX_HTML_LENGTH} 字符）；
+ * 约束：最多 {@link #MAX_DEPTH} 层；同一用户 3 秒内只能发一条；正文先过敏感词词表、再经
+ * {@code ContentSanitizer} 白名单过滤，然后判长（纯文本 {@link #MAX_TEXT_LENGTH} 字 /
+ * HTML {@link #MAX_HTML_LENGTH} 字符）；
  * jwt-1.0 迁移过来的 Quill Delta 旧评论由 {@code deltaToHtml} 兼容渲染（坑 21）；
  * 删除父评论会连带删整棵子树，不做软删除。
  * <p>
@@ -96,9 +98,13 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
     @Resource
     ContentPreview contentPreview;
 
+    /** 敏感词过滤：评论与发帖共用同一份词表，命中就拒绝（内容合规的第一道闸） */
+    @Resource
+    SensitiveWordFilter sensitiveWordFilter;
+
     /**
      * 发表评论或回复。
-     * <p>顺序：帖子可见性与锁定 → 账号封禁/禁言 → 3 秒频率 → 正文规整与长度 → 父评论与深度 →
+     * <p>顺序：帖子可见性与锁定 → 账号封禁/禁言 → 3 秒频率 → 敏感词 → 正文规整与长度 → 父评论与深度 →
      * 落库并给顶层评论补 root_id → 发通知。
      * <p>用 Map 返回错误而不是抛业务异常，是因为 Controller 只需把 error 键转成 400，
      * 前端 {@code defaultFailure} 直接弹同一条文案，少一层异常映射。
@@ -140,7 +146,14 @@ public class CommentServiceImpl extends ServiceImpl<CommentMapper, Comment> impl
             return Map.of("error", "评论过于频繁，请稍后再试");
         }
 
-        // 统一成 HTML：新编辑器提交 HTML，旧客户端/旧数据可能是 Delta JSON 或纯文本
+        // 内容合规：评论是公开可见的文本，和发帖同一套词表。放在 length 判断之前 ——
+        // 词表匹配的代价与文本长度线性相关，而这里只需要「有没有命中」，不必先算字数。
+        // 文案不回显命中词，理由同 TopicPostServiceImpl.createTopic。
+        if (sensitiveWordFilter.hit(vo.getContent())) {
+            return Map.of("error", "内容含有违规信息，请修改后再评论");
+        }
+
+        // 统一成 HTML：新编辑器提交 HTML
         String html = normalizeContent(vo.getContent());
         // 取纯文本用于判空与字数统计（Integer.MAX_VALUE 表示不截断），只含图片时这里会是空串
         String plain = contentPreview.preview(html, Integer.MAX_VALUE);
