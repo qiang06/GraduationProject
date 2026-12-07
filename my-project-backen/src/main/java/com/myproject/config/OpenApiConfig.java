@@ -61,12 +61,12 @@ public class OpenApiConfig {
                         除 `/api/auth/**`、`/images/**` 和本文档路径外，其余接口都需要登录；
                         `/api/admin/**` 还要求账号角色是 admin。
                         """)
-                // 联系人信息：毕设作品，写作者和所属专业，答辩老师看文档时能对上人
+                // 联系人信息：公开仓库里只放占位值，别填真实姓名 / 学号 / 邮箱
                 .contact(new Contact()
-                        // 作者
-                        .name("作者")
-                        // 专业／学号
-                        .email("XXXXXX@example.com"));
+                        // 作者（占位）
+                        .name("Developer")
+                        // 联系方式（占位）
+                        .email("dev@example.com"));
 
         // 认证方案：告诉文档「怎么在请求头里带凭证」，方案名要和上面的常量一致
         SecurityScheme bearerScheme = new SecurityScheme()

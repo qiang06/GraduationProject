@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit;
  * ③ 校验与写入之间存在极小的并发窗口（两个请求同时用同一个验证码注册），本设计按毕设规模接受，
  * 真要防重可以把「读验证码 + 删验证码」换成 Redis 的 GETDEL 或加分布式锁。
  *
- * @author 作者
+ * @author qiang06
  */
 @Service
 public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> implements AccountService {

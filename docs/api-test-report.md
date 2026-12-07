@@ -62,7 +62,7 @@ GET /api/forum/detail          → Spring 默认 400 JSON（不是 RestBean 格�
 ### 3. 成绩服务两处小瑕疵 — 轻微
 
 ```
-POST /grade/api/login  {"username":"XXXXXX"}        → 400 "请填写学号"   ← 实际缺的是密码
+POST /grade/api/login  {"username":"<学号>"}          → 400 "请填写学号"   ← 实际缺的是密码
 POST /grade/api/resume  (不带 body)                   → 422 FastAPI 原生校验错误
 ```
 

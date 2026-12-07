@@ -1,6 +1,6 @@
 # 校园论坛 · 毕业设计功能演示视频方案
 
-> 项目：基于 Spring Boot 3 + Vue 3 的校园论坛系统 · XXXXXX 作者
+> 项目：基于 Spring Boot 3 + Vue 3 的校园论坛系统
 > 版本：v1.0（2026-10-20） · 适用：答辩播放 / 提交材料
 > 配套文件：[分镜表](storyboard.csv) · [口播稿](narration.txt) · [环境脚本](../../scripts/demo-env.sh)
 > **最新执行版**：[演示操作脚本.md](演示操作脚本.md)（2026-10-23，含录前数据准备、逐段操作顺序与 5:30 删减表；时间码以它为准）
@@ -85,8 +85,8 @@ flatpak install -y flathub org.kde.kdenlive
 | 麦克风 | PipeWire 内置模拟输入可用 | 内置麦有键盘声，优先耳麦/领夹 |
 | 磁盘 | `/` 约 7.5G 可用（装 OBS 后），`/data` 25G 可用 | **原始录像放 `/data/demo-video/raw`**，别放根分区 |
 | 成绩凭据 | `.credentials/` 为空 | 每次都要过滑块（约 60% 识别率，默认重试 8 次） |
-| 成绩快照 | XXXXXX 有 6 个学期、XXXXXX 有 1 个 | 快照兜底镜头有真实素材 |
-| 敏感配置 | `application.yml` 里邮箱授权码、天气 key 的默认值是真的 | **IDE/配置文件绝对不能入镜** |
+| 成绩快照 | 本人账号有 6 个学期、另一个测试账号有 1 个 | 快照兜底镜头有真实素材 |
+| 敏感配置 | 邮箱授权码 / 天气 key 只在 gitignored 的 `.env`，`application.yml` 里是空占位 | **IDE/配置文件绝对不能入镜** |
 
 ### 2.1 三个必须先处理的问题
 
@@ -329,7 +329,7 @@ Kdenlive 直接渲染即可；命令行转码（装了 ffmpeg 的话）：
 ```bash
 ffmpeg -i out/master.mkv -c:v libx264 -preset slow -crf 19 \
   -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart \
-  out/XXXXXX_作者_校园论坛_功能演示_1080p.mp4
+  out/校园论坛_功能演示_1080p.mp4
 ```
 
 > 交付前在**另一台电脑**上试播一次，确认不是只有你这台能放。
@@ -370,7 +370,7 @@ ffmpeg -i out/master.mkv -c:v libx264 -preset slow -crf 19 \
 
 ## 10. 交付物清单
 
-- [ ] 主版：`XXXXXX_作者_校园论坛_功能演示_1080p.mp4`（8:40）
+- [ ] 主版：`校园论坛_功能演示_1080p.mp4`（8:40）
 - [ ] 精简版：`..._1080p_5min.mp4`（5:30）；压缩版：`..._720p.mp4`（微信/QQ 用）
 - [ ] 封面图：`cover.png`（标题 + 姓名 + 技术栈，1280×720）
 - [ ] 字幕文件：`narration.srt`
