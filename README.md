@@ -235,4 +235,4 @@ cd my-project-backen && mvn test -Dtest=SensitiveWordFilterTests
 - `db_library_resource` 里现有的几本 EPUB 只用于本地演示「站内阅读」链路，属第三方版权作品；
   **对外发布或提交评审前请删除或换成公版/已授权资源**（`docs/demo/论语（公版·带书签）.pdf` 是公版示例）。
 - 学校材料（开题报告、任务书、成绩单等含学号/姓名的文档）不进本仓库，已在 `.gitignore` 中排除 `*.doc` / `*.docx`。
-- 本项目为个人毕业设计作品，代码可自由参考；如用于二次开发请自行替换密钥与数据库。
+- 本项目为个人毕业设计作品，以 [MIT 许可证](LICENSE) 开源；如用于二次开发请自行替换密钥与数据库。

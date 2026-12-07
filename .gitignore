@@ -16,6 +16,7 @@
 # 临时目录
 .m2-temp/
 _piptest/
+.walk/
 
 # 系统文件
 .DS_Store
