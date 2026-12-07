@@ -29,8 +29,10 @@
         <div class="right-card">
             <!-- 拿到当前匹配的子组件，交给 transition 过渡；这里不给 :key，同类组件切换保留实例 -->
             <router-view v-slot="{ Component }">
-                <!-- out-in：先让旧页面淡出再让新页面淡入，两个表单不会同时占位 -->
-                <transition mode="out-in" name="el-fade-in-linear">
+                <!-- 这里原来写的是 mode="out-in"，2026-12-05 实测会让登录→注册直接白屏：
+                     out-in 要等旧表单的 leave 走完才挂载新表单，而这个 leave 在路由换组件时收不到结束信号，
+                     新组件永远不被插入（内容区只剩一个空注释），只能 F5。去掉 mode，进出同时进行。 -->
+                <transition name="el-fade-in-linear">
                     <!-- height:100% 让子页面能撑满 400px 宽的右侧卡片，垂直居中才好算 -->
                     <component :is="Component" style="height: 100%"/>
                 </transition>

@@ -344,8 +344,12 @@ const searchInput = reactive({
                     <el-scrollbar style="height: calc(100vh - 55px)">
                         <!-- 拿到当前匹配到的组件，交给 transition + keep-alive 包装 -->
                         <router-view v-slot="{ Component }">
-                            <!-- out-in 先出后进，避免两个页面同时占位导致高度跳动 -->
-                            <transition mode="out-in" name="el-fade-in-linear">
+                            <!-- 注意：这里不能加 mode="out-in"。out-in 要等旧页面的 leave 结束（transitionend）
+                                 才挂载新页面，而 keep-alive 会在离开的瞬间把旧元素移到缓存容器里（脱离文档流），
+                                 transitionend 永远不会触发 → 新组件一直没被插入，内容区只剩一个空注释节点，
+                                 表现为「切栏目/点进帖子后整块白，必须 F5 才显示」（2026-12-05 实测复现）。
+                                 去掉 mode 后进出同时进行，淡入效果还在，新页面一定会被挂载。 -->
+                            <transition name="el-fade-in-linear">
                                 <!-- include="TopicList" 是按组件 name 匹配的：只有它会被缓存，
                                      四个分类路由共用同一实例，切回来保留筛选与滚动位置（见坑 34） -->
                                 <!-- :is 换组件但故意不加 :key：加了 key 就会销毁重建，keep-alive 白开 -->
