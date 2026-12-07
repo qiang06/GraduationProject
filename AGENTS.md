@@ -471,12 +471,42 @@ npm run build                  # dist/
     否则 `img.src` 会按 5173 解析成 404。超过 5MB 的图片现在会明确弹「超过 5MB，已跳过」（旧版是**静默失败**，
     很容易被当成「按钮坏了」）。排查手法：`DOMDebugger.getEventListeners` 数一数 `.ql-editor` 上有几个 `paste` 监听
 
+36. **`<transition mode="out-in">` 包路由组件 = 每次切页白屏，必须 F5**（2026-12-05 修，答辩前发现的最后一个 P0）。
+    `IndexView.vue` 与 `WelcomeView.vue` 的 `router-view` 都写成
+    `<transition mode="out-in" name="el-fade-in-linear"><component :is="Component"/></transition>`。
+    `out-in` 的语义是「旧组件的 leave 回调里再挂载新组件」，而本项目里旧节点在 leave 回调触发前就离开了文档
+    （`IndexView` 有 `keep-alive`：`deactivate` 把元素同步搬进隐藏容器；`WelcomeView` 是同一处 `router-view` 重渲染），
+    `transitionend` 因此永远收不到 → 回调不执行 → 新组件永不插入，内容区只剩一个空注释节点。
+    CSS 是好的（`--el-transition-fade-linear` = `opacity .2s linear` 确实生效过），所以现象是**过渡开始了但永不结束**。
+    修法：两处都去掉 `mode="out-in"`（保留 `name` 的淡入淡出，进出同时进行）。
+    **不要**用 `:key="$route.fullPath"` 绕：那会让四个分类路由各建一个实例，`keep-alive` 失效并复活坑 34。
+    回归判据（headless Chrome 真点击，不能 `goto`）：`/index` → 点卡片 → `/index/topic/29` 有内容 → 点「返回列表」回 10 条 →
+    点侧栏「失物招领/校园活动/表白墙/教务通知/在线图书馆/个人信息设置/账号安全设置」均有内容 →
+    `/` 点「注册账号」`/register` 表单出现。**用 `page.goto` 抓图永远抓不到这个 bug**（整页加载不走前端路由）。
+
+37. **敏感词是「归一化 + Trie」，不是 `contains`**（2026-12-07 加；答辩老师问「有人在论坛发反动言论怎么办」）。
+    代码：`utils/SensitiveWordFilter.java` + `resources/sensitive-words.txt`（45 条，UTF-8，`#` 注释与空行跳过）。
+    三个写入口都过同一道闸，位置**在频率限制之后、白名单过滤之前**：
+    `TopicPostServiceImpl.createTopic`（标题+正文）、`updateTopic`（编辑同样查，否则「先发正常内容再改成违规内容」就绕过去了）、
+    `CommentServiceImpl.createComment`（正文，失败走 `Map.of("error", …)`）。插入步骤时**必须同步改方法 javadoc 里的顺序行**。
+    - 归一化三步：jsoup `.text()` 去标签 → 全角转半角（`c - 0xFEE0`，范围 FF01–FF5E）→ 只保留 `isLetterOrDigit` → `toLowerCase`。
+      所以「法 轮 功」「法<b>轮</b>功」「法·轮·功」「ＦＡＬＵＮＧＯＮＧ」共用同一个词条，词表不必为每种写法各写一行。
+    - 命中后返回笼统文案「内容含有违规信息，请修改后再发布/评论/保存」，**绝不回显命中的词**（回显等于告诉对方改哪个字），
+      原词只进 WARN 日志（`命中敏感词「x」，已拒绝本次写入`）。
+    - 词表读不到 = **fail-open**（`log.warn` + `ready()` 返回 false，过滤器空转），宁可漏拦也不让一次配置失误锁死全站发帖；
+      `MAX_SCAN_LENGTH = 40000` 只扫前 4 万字符，防超长正文拖慢请求。
+    - 为什么不用正则：几十上百词条拼成 `a|b|c` 既会回溯，也表达不了「中间插空格」。
+    - 边界（被追问时照实说）：词表是演示用的最小集，没有拼音/形近字/拆字全覆盖；生产该换成持续维护的词库直连第三方内容安全接口；
+      现在是**事后处置**（管理员可屏蔽/删除）而非先审后发，举报入口也还没做。
+    - 判红：`mvn test -Dtest=SensitiveWordFilterTests`（10 例）；接口级三条
+      `POST /api/forum/create` 正文/标题/标签拆分各一条，均返回 400 `内容含有违规信息`，正常帖 200。
+
 ## 9. 构建与验证清单
 
 ```bash
 # 后端
 cd my-project-backen
-mvn test                 # 34 个用例：PageVO、参数校验、XSS 白名单、正文摘要、EPUB 上传校验
+mvn test                 # 44 个用例：PageVO、参数校验、XSS 白名单、正文摘要、EPUB 上传校验、敏感词过滤
 mvn -DskipTests package  # target/*.jar
 
 # 前端
@@ -572,6 +602,18 @@ CDP 验证：改前「切到失物招领再发帖」= `bodyHTML "<p>上一次留
 6MB 图片 → toast「图片「big.png」超过 5MB，已跳过」且不插入（旧版静默失败，容易被当成按钮坏了）；
 评论编辑器、管理端公告编辑器同样各 1 份文字 + 1 张图片；图片缩放（点击图片出现 12×12 手柄 + 尺寸标签）仍正常。
 `npm run build` 通过（9.0s）。上传的测试图片是 MinIO 里的孤儿对象（未引用，可忽略）。
+
+2026-12-07 敏感词过滤（答辩后补的最后一项功能，填的是「内容层」的空）：
+新增 `utils/SensitiveWordFilter.java` + `resources/sensitive-words.txt`（45 条），接入 `createTopic` / `updateTopic` / `createComment` 三个写入口，
+行为与设计细节见坑 37。`mvn test` **44/44** 通过（原 34 + 新增 `SensitiveWordFilterTests` 10 例；
+日志打出 `敏感词词表已加载：45 个词条（sensitive-words.txt）`）。
+接口级实测（8080，`当年明月` 登录）：正文含「法轮功」→ 400 `内容含有违规信息，请修改后再发布`；
+标题含「颠覆国家政权」→ 同上；正文写成 `法<b>轮</b>功 / 颠 覆 国 家 政 权`（标签拆分 + 插空格）→ 同上；
+评论写「卖 冰 毒 找我」→ 400 `…请修改后再评论`；编辑已发帖子改成「恐怖分子」→ 400 `…请修改后再保存`；
+正常帖 200、正常评论 200（说明没有误伤）。
+事后查库 `db_topic` / `db_topic_comment` 里 `like '%法轮功%'`、`'%冰毒%'`、`'%恐怖分子%'`、标题 `'%颠覆国家政权%'` 均为 0 行，
+测试帖（id=64）及其评论已删除，帖子数回到 15。
+**没有覆盖的**：词表缺失/损坏的 fail-open 分支、`MAX_SCAN_LENGTH` 截断（单测里已注明），以及「命中后是否该先审后发」——那是产品决策，不做。
 
 ## 10. 仓库卫生
 
